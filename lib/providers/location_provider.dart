@@ -414,7 +414,7 @@ class LocationProvider extends ChangeNotifier {
   // Helper untuk reverse geocoding manual location
   Future<void> _updateManualLocationName(double lat, double lon) async {
     try {
-      final placemarks = await placemarkFromCoordinates(lat, lon);
+      final placemarks = await Geocoding().placemarkFromCoordinates(lat, lon);
       if (placemarks.isNotEmpty) {
         final place = placemarks.first;
         final parts = [place.locality, place.administrativeArea]
@@ -568,7 +568,7 @@ class LocationProvider extends ChangeNotifier {
       }
 
       _lastGeoTime = DateTime.now();
-      final placemarks = await placemarkFromCoordinates(lat, lon);
+      final placemarks = await Geocoding().placemarkFromCoordinates(lat, lon);
 
       if (placemarks.isEmpty) {
         _gpsLocationName =
