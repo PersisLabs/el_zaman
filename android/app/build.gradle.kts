@@ -1,3 +1,13 @@
+import java.io.File
+
+// Baca API key dari file .env di root project
+val envProps: Map<String, String> = File(rootDir.parentFile, ".env").takeIf { it.exists() }
+    ?.readLines()
+    ?.map { it.trim() }
+    ?.filter { it.isNotEmpty() && !it.startsWith("#") && it.contains("=") }
+    ?.associate { it.substringBefore("=").trim() to it.substringAfter("=").trim() }
+    ?: emptyMap()
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -24,6 +34,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = envProps["GOOGLE_MAPS_API_KEY"] ?: ""
     }
 
     buildTypes {

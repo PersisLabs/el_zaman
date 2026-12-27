@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
@@ -19,7 +20,7 @@ class LocationProvider extends ChangeNotifier {
       'https://elevation-proxy.abusabda24.workers.dev';
   static const String _timezoneApiUrl =
       'http://api.timezonedb.com/v2.1/get-time-zone';
-  static const String _timezoneApiKey = 'Q661EF06IZZO'; // ✅ API Key
+  static String get _timezoneApiKey => dotenv.env['TIMEZONE_API_KEY'] ?? '';
 
   static const double _geoDistanceThreshold = 100.0;
   static const double _elevDistanceThreshold = 50.0;

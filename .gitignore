@@ -46,3 +46,7 @@ app.*.map.json
 
 # Android build output
 /android/build/
+
+# Environment variables (API keys)
+.env
+!.env.example

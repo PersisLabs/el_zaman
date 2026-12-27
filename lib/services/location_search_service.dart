@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class LocationSearchService {
   // ✅ 1. CACHE: Simpan hasil search agar tidak request berulang
@@ -11,8 +12,8 @@ class LocationSearchService {
   // ✅ 2. DEBOUNCE: Timer untuk menunda request
   Timer? _debounceTimer;
 
-  // API Key Anda
-  static const String _apiKey = 'AIzaSyCDs4yI7qMPaplaww9GfnDhVkoRe0t_ZkM';
+  // API Key dari file .env
+  static String get _apiKey => dotenv.env['GOOGLE_PLACES_API_KEY'] ?? '';
 
   /// 🔍 Method utama: Dipanggil dari UI dengan debounce
   Future<List<Map<String, dynamic>>> searchPlacesWithDebounce(
