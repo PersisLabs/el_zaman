@@ -17,13 +17,6 @@ updates:
       time: "05:00"
       timezone: "Asia/Jakarta"
     open-pull-requests-limit: 10
-    ignore:
-      # AGP 9 belum didukung plugin Flutter pihak ketiga (mis. flutter_inappwebview)
-      - dependency-name: "com.android.application"
-        update-types: ["version-update:semver-major"]
-      # Gradle >= 9.6 menghapus API internal yang masih dipakai AGP 8.x
-      - dependency-name: "gradle-wrapper"
-        versions: [">= 9.6"]
 
   # GitHub Actions (jika nanti ada workflow)
   - package-ecosystem: "github-actions"
