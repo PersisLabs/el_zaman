@@ -1,0 +1,635 @@
+// ═══════════════════════════════════════════════════════════════════
+// FILE: lib/pages/display/display_page.dart
+//
+// Tanggung jawab file ini SEKARANG hanya:
+//   • State management: jam berjalan, data waktu salat, config
+//   • Membuka halaman pengaturan
+//   • Layar fullscreen Azan/Iqamah (bukan bagian dari "template" —
+//     ia menggantikan SEMUA template saat aktif)
+//   • Router tipis: pilih widget template mana yang dirender
+// Logika visual tiap template landscape ada di templates/*.dart.
+// Portrait tetap di sini karena tidak terikat pada layoutTemplate
+// (selalu memakai identitas "Klasik", lihat isKlasikEffective).
+// ═══════════════════════════════════════════════════════════════════
+
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:persis_times/persis_times.dart';
+
+import '../../providers/location_provider.dart';
+import '../../providers/settings_provider.dart';
+import '../../services/notification_service.dart';
+import '../../services/prayer_notification_scheduler.dart';
+
+import 'display_settings_grid.dart';
+import 'models/display_config.dart';
+import 'services/display_prefs.dart';
+import 'widgets/display_background_layer.dart';
+import 'zones/header_zone.dart';
+import 'zones/salat_bar_zone.dart';
+import 'zones/running_text_zone.dart';
+import 'panels/info_panel.dart';
+import 'widgets/content_slide_panel.dart';
+import 'templates/klasik_template.dart';
+import 'templates/sidebar_jam_template.dart';
+
+// Re-export supaya file lain bisa import dari display_page.dart
+export 'models/display_config.dart';
+
+// ─── Isolate ──────────────────────────────────────────────────────
+
+class DisplayIsolateInput {
+  final int day, month, year;
+  final double gLon, gLat, elev, tmZn;
+  final PrayerMethod prayerMethod;
+  final Map<String, int> ihtyMap;
+  final String kalenderKey;
+
+  const DisplayIsolateInput({
+    required this.day,
+    required this.month,
+    required this.year,
+    required this.gLon,
+    required this.gLat,
+    required this.elev,
+    required this.tmZn,
+    required this.prayerMethod,
+    required this.ihtyMap,
+    required this.kalenderKey,
+  });
+}
+
+class DisplayIsolateResult {
+  final List<Map<String, dynamic>> waktuSalat;
+  final String tanggalHijriah;
+
+  const DisplayIsolateResult({
+    required this.waktuSalat,
+    required this.tanggalHijriah,
+  });
+}
+
+DisplayIsolateResult _hitungDisplayIsolate(DisplayIsolateInput input) {
+  final ss = SalatService();
+  final cs = CalendarService();
+  final mf = MathFunction();
+
+  final result = ss.waktuSalatHarian(
+    tglM: input.day,
+    blnM: input.month,
+    thnM: input.year,
+    gLon: input.gLon,
+    gLat: input.gLat,
+    elev: input.elev,
+    tmZn: input.tmZn,
+    prayerMethod: input.prayerMethod,
+    ihtySubuh: input.ihtyMap['Subuh'] ?? 2,
+    ihtySyuruk: input.ihtyMap['Syuruq'] ?? -2,
+    ihtyZuhur: input.ihtyMap['Zuhur'] ?? 2,
+    ihtyAsar: input.ihtyMap['Asar'] ?? 2,
+    ihtyMagrib: input.ihtyMap['Magrib'] ?? 2,
+    ihtyIsya: input.ihtyMap['Isya'] ?? 2,
+  );
+
+  String fmt(SalatValue v) => v.isNormal
+      ? mf.dhhm(v.time!, optResult: 'HH:MM', posNegSign: '', minDecPlaces: 0)
+      : v.status.label;
+
+  String fmtNisfu(SalatValue v) => v.isNormal
+      ? mf.dhhm(v.time! % 24,
+          optResult: 'HH:MM', posNegSign: '', minDecPlaces: 0)
+      : v.status.label;
+
+  final waktuSalat = <Map<String, dynamic>>[
+    {'nama': 'Subuh', 'jam': fmt(result.subuh), 'aktif': false},
+    {'nama': 'Syuruk', 'jam': fmt(result.syuruk), 'aktif': false},
+    {'nama': 'Duha', 'jam': fmt(result.duha), 'aktif': false},
+    {'nama': 'Zuhur', 'jam': fmt(result.zuhur), 'aktif': false},
+    {'nama': 'Asar', 'jam': fmt(result.asar), 'aktif': false},
+    {'nama': 'Magrib', 'jam': fmt(result.magrib), 'aktif': false},
+    {'nama': 'Isya', 'jam': fmt(result.isya), 'aktif': false},
+    {'nama': 'Akhir Isya', 'jam': fmtNisfu(result.nisfuLail), 'aktif': false},
+  ];
+
+  final raw = input.kalenderKey == 'turki'
+      ? cs.serviceKalenderHijriahTURKI(input.day, input.month, input.year)
+      : cs.serviceKalenderHijriahMABIMS(input.day, input.month, input.year);
+  final parts = raw.split('|');
+  final hijri = parts.length > 1 ? parts[1].trim() : raw.trim();
+
+  return DisplayIsolateResult(waktuSalat: waktuSalat, tanggalHijriah: hijri);
+}
+
+// ─── Display Page ─────────────────────────────────────────────────
+
+class DisplayPage extends StatefulWidget {
+  const DisplayPage({super.key});
+
+  @override
+  State<DisplayPage> createState() => _DisplayPageState();
+}
+
+class _DisplayPageState extends State<DisplayPage> {
+  DisplayConfig _config = const DisplayConfig();
+  int _infoPanelKey = 0;
+
+  DateTime _now = DateTime.now();
+  List<Map<String, dynamic>> _waktuSalat = [];
+  String _tanggalHijriah = '';
+  bool _isCalculating = false;
+
+  DateTime? _lastCalcDate;
+  String? _lastCalcHash;
+
+  Timer? _clockTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadConfig();
+    _enterFullscreen();
+
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      setState(() => _now = DateTime.now());
+      _checkAndRecalc();
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _hitungData();
+      _applyOrientation();
+    });
+  }
+
+  @override
+  void dispose() {
+    _clockTimer?.cancel();
+    _exitFullscreen();
+    _restoreOrientation();
+    super.dispose();
+  }
+
+  Future<void> _loadConfig() async {
+    final cfg = await DisplayPrefs.load();
+    if (!mounted) return;
+    setState(() => _config = cfg);
+    _applyOrientation();
+  }
+
+  void _applyOrientation() {
+    if (_config.orientation == DisplayOrientation.landscape) {
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ]);
+    } else {
+      SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]);
+    }
+  }
+
+  void _restoreOrientation() {
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+  }
+
+  void _enterFullscreen() =>
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+
+  void _exitFullscreen() =>
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
+  void _checkAndRecalc() {
+    if (_lastCalcDate == null) return;
+    final now = DateTime.now();
+    if (now.day != _lastCalcDate!.day ||
+        now.month != _lastCalcDate!.month ||
+        now.year != _lastCalcDate!.year) {
+      _hitungData();
+    }
+  }
+
+  Future<void> _hitungData() async {
+    if (_isCalculating) return;
+    final loc = context.read<LocationProvider>();
+    final settings = context.read<SettingsProvider>();
+    if (!loc.ready) return;
+
+    final tz = settings.useDST ? loc.timezoneOffset + 1 : loc.timezoneOffset;
+    final hash = '${loc.latitude.toStringAsFixed(4)}:'
+        '${loc.longitude.toStringAsFixed(4)}:${settings.versiSalat}:$tz';
+
+    final now = DateTime.now();
+    if (_lastCalcDate?.day == now.day &&
+        _lastCalcDate?.month == now.month &&
+        _lastCalcDate?.year == now.year &&
+        _lastCalcHash == hash &&
+        _waktuSalat.isNotEmpty) {
+      return;
+    }
+
+    setState(() => _isCalculating = true);
+    try {
+      final result = await compute(
+        _hitungDisplayIsolate,
+        DisplayIsolateInput(
+          day: now.day,
+          month: now.month,
+          year: now.year,
+          gLon: loc.longitude,
+          gLat: loc.latitude,
+          elev: settings.useElevationCorrection ? loc.elevation : 0,
+          tmZn: tz,
+          prayerMethod: settings.prayerMethod,
+          ihtyMap: settings.ihtiyath,
+          kalenderKey: settings.kalenderKey,
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        _waktuSalat = result.waktuSalat;
+        _tanggalHijriah = result.tanggalHijriah;
+        _lastCalcDate = now;
+        _lastCalcHash = hash;
+      });
+
+      unawaited(schedulePrayerNotifications(
+        waktuSalat: result.waktuSalat,
+        notifService: context.read<NotificationService>(),
+        notifikasiEnabled: settings.notifikasiEnabled,
+      ));
+    } catch (e) {
+      debugPrint('❌ Display hitung error: $e');
+    } finally {
+      if (mounted) setState(() => _isCalculating = false);
+    }
+  }
+
+  Future<void> _openSettings() async {
+    _exitFullscreen();
+
+    final newConfig = await Navigator.of(context).push<DisplayConfig>(
+      MaterialPageRoute(
+        builder: (_) => DisplaySettingsGridPage(
+          config: _config,
+          isInitialSetup: false,
+        ),
+      ),
+    );
+
+    if (newConfig != null) {
+      if (!mounted) return;
+
+      setState(() {
+        _config = newConfig;
+        _infoPanelKey++;
+      });
+      _applyOrientation();
+      _lastCalcHash = null;
+
+      _hitungData();
+    }
+
+    _enterFullscreen();
+  }
+
+  // ─── Build ───────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = context.watch<LocationProvider>();
+    final size = MediaQuery.of(context).size;
+    final isLand = size.width > size.height;
+    final cfg = _config;
+    final th = cfg.theme;
+
+    // ── Klasik & Portrait pakai warna tema (th.background). ──
+    // Sidebar & Jam (landscape) pakai hitam solid — didesain khusus
+    // untuk kontras dengan kartu putih InfoPanel/ContentSlidePanel.
+    // Template baru nanti tinggal tambah cabang serupa di sini kalau
+    // perlu warna dasar berbeda.
+    final isKlasikEffective =
+        !isLand || cfg.layoutTemplate == DisplayLayoutTemplate.klasik;
+    final pageBgColor = isKlasikEffective ? th.background : Colors.black;
+
+    final isSidebarJamLandscape =
+        isLand && cfg.layoutTemplate == DisplayLayoutTemplate.sidebarJam;
+
+    final azanState =
+        computeAzanState(waktuSalat: _waktuSalat, now: _now, config: cfg);
+    final iqamah = azanState != null
+        ? null
+        : computeIqamahState(waktuSalat: _waktuSalat, now: _now, config: cfg);
+
+    return Scaffold(
+      backgroundColor: pageBgColor,
+      body: Stack(
+        children: [
+          // ── Background GLOBAL: untuk Klasik & Portrait. Sidebar & ──
+          // Jam landscape menggambar background sendiri di dalam
+          // kolom kontennya (lihat SidebarJamTemplate).
+          if (!isSidebarJamLandscape)
+            DisplayBackgroundLayer(config: cfg, pageBgColor: pageBgColor),
+
+          if (azanState != null)
+            _buildAzanFullscreen(azanState)
+          else if (iqamah != null)
+            _buildIqamahFullscreen(iqamah)
+          else
+            isLand
+                ? _buildLandscapeRouter(cfg, loc)
+                : _buildPortrait(cfg, th, loc),
+
+          Positioned(
+            top: 6,
+            right: 6,
+            child: GestureDetector(
+              onTap: _openSettings,
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.3),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.15),
+                  ),
+                ),
+                child: Icon(Icons.settings_outlined,
+                    color: Colors.white.withValues(alpha: 0.45), size: 12),
+              ),
+            ),
+          ),
+
+          if (_isCalculating)
+            Positioned(
+              bottom:
+                  (cfg.runningTextAktif && iqamah == null && azanState == null)
+                      ? 40
+                      : 8,
+              child: SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: DisplayThemeModeExt.gold,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ── Router Landscape ───────────────────────────────────────────
+  //
+  // Cuma memilih WIDGET template mana yang dirender dan mengoper
+  // data yang dibutuhkan. Nambah template baru = tambah 1 case di
+  // switch ini + 1 file baru di templates/ — TIDAK menyentuh file
+  // template lain yang sudah ada.
+  Widget _buildLandscapeRouter(DisplayConfig cfg, LocationProvider loc) {
+    return switch (cfg.layoutTemplate) {
+      DisplayLayoutTemplate.klasik => KlasikTemplate(
+          now: _now,
+          config: cfg,
+          waktuSalat: _waktuSalat,
+          tanggalHijriah: _tanggalHijriah,
+          loc: loc,
+          infoPanelKey: _infoPanelKey,
+        ),
+      DisplayLayoutTemplate.sidebarJam => SidebarJamTemplate(
+          now: _now,
+          config: cfg,
+          waktuSalat: _waktuSalat,
+          tanggalHijriah: _tanggalHijriah,
+          loc: loc,
+          infoPanelKey: _infoPanelKey,
+        ),
+    };
+  }
+
+  // ── Fullscreen Jendela Azan ────────────────────────────────────
+  Widget _buildAzanFullscreen(AzanWindowState azan) {
+    final gold = DisplayThemeModeExt.gold;
+    const darkText = Color(0xFF1A2B2A);
+
+    return _IslamicFrameScreen(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.campaign_outlined, color: gold, size: 64),
+          const SizedBox(height: 24),
+          Text(
+            azan.label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 30,
+              fontWeight: FontWeight.w700,
+              color: darkText,
+            ),
+          ),
+          if (_config.namaMasjid.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              _config.namaMasjid,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 14,
+                color: darkText.withValues(alpha: 0.6),
+              ),
+            ),
+          ],
+          const SizedBox(height: 32),
+          Text(
+            'Mari Bersiap Melaksanakan Ibadah Salat',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: gold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIqamahFullscreen(IqamahCountdownState iqamah) {
+    final gold = DisplayThemeModeExt.gold;
+    const darkText = Color(0xFF1A2B2A);
+    final d = iqamah.sisa.isNegative ? Duration.zero : iqamah.sisa;
+    final mins = d.inMinutes;
+    final secs = d.inSeconds % 60;
+
+    return _IslamicFrameScreen(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            iqamah.isJumat ? Icons.event_outlined : Icons.mosque_outlined,
+            color: gold,
+            size: 64,
+          ),
+          const SizedBox(height: 24),
+          Text(
+            iqamah.label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              color: darkText,
+            ),
+          ),
+          if (_config.namaMasjid.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              _config.namaMasjid,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 14,
+                color: darkText.withValues(alpha: 0.6),
+              ),
+            ),
+          ],
+          const SizedBox(height: 32),
+          Text(
+            '${mins.toString().padLeft(2, '0')}:'
+            '${secs.toString().padLeft(2, '0')}',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 96,
+              fontWeight: FontWeight.bold,
+              color: gold,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'menit : detik',
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 13,
+              color: darkText.withValues(alpha: 0.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Portrait (selalu mewakili identitas "Klasik") ──────────────
+  // Belum dipecah ke templates/ karena tidak terikat pada
+  // layoutTemplate (dipakai untuk SEMUA template saat portrait).
+  // Kalau nanti ada template yang butuh portrait beda, baru relevan
+  // dipecah jadi portrait_template.dart tersendiri.
+  Widget _buildPortrait(
+      DisplayConfig cfg, DisplayThemeMode th, LocationProvider loc) {
+    final salatBarHeight = 56.0;
+
+    return Column(children: [
+      HeaderZone(
+        now: _now,
+        config: cfg,
+        tanggalHijriah: _tanggalHijriah,
+        locationName: loc.locationName,
+        compact: true,
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+        elevation: loc.elevation,
+      ),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              flex: 3,
+              child: InfoPanel(
+                key: ValueKey(_infoPanelKey),
+                now: _now,
+                config: cfg,
+                waktuSalat: _waktuSalat,
+                compact: true,
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: ContentSlidePanel(
+                key: ValueKey('content_portrait_$_infoPanelKey'),
+                config: cfg,
+                foregroundColor: Colors.white,
+                accentColor: th.activeColor,
+              ),
+            ),
+          ],
+        ),
+      ),
+      Stack(
+        clipBehavior: Clip.none,
+        children: [
+          SalatBarZone(
+            waktuSalat: _waktuSalat,
+            now: _now,
+            config: cfg,
+            compact: true,
+          ),
+          Positioned(
+            right: 8,
+            top: -(salatBarHeight / 2 + 2),
+            child: NextSalatBadge(
+              waktuSalat: _waktuSalat,
+              now: _now,
+              config: cfg,
+              compact: true,
+            ),
+          ),
+        ],
+      ),
+      if (cfg.runningTextAktif) RunningTextZone(config: cfg),
+    ]);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// FULLSCREEN ISLAMIC FRAME — dipakai untuk jendela Azan & Iqamah
+// ═══════════════════════════════════════════════════════════════════
+
+class _IslamicFrameScreen extends StatelessWidget {
+  final Widget child;
+  const _IslamicFrameScreen({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'assets/images/frame_azan_iqamah.png',
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Container(color: Colors.white),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 60, vertical: 24),
+            child: Center(
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: child,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

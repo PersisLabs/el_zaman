@@ -1,0 +1,580 @@
+// ═══════════════════════════════════════════════════════════════════
+// FILE: lib/pages/display/widgets/content_slide_panel.dart
+// ═══════════════════════════════════════════════════════════════════
+
+import 'dart:async';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:youtube_player_flutter/youtube_player_flutter.dart';
+
+import '../models/display_config.dart';
+import '../services/persis_news_capture_service.dart';
+
+class ContentSlidePanel extends StatefulWidget {
+  final DisplayConfig config;
+  final Color foregroundColor;
+  final Color accentColor;
+
+  // ── BARU: dipanggil TEPAT SAAT rotasi internal antar-slide kembali ──
+  // ke slide PERTAMA — artinya sudah menuntaskan satu putaran penuh
+  // melewati semua slide aktif. Opsional (default null); kalau tidak
+  // diisi, perilaku widget ini 100% sama seperti sebelumnya (termasuk
+  // tetap tidak menjadwalkan Timer sama sekali kalau cuma ada 1 slide
+  // — hemat resource). Dipakai oleh display_page.dart untuk
+  // menyelaraskan urutan tampil dengan InfoPanel (lihat
+  // _buildLandscapeSidebarJam).
+  final VoidCallback? onCycleComplete;
+
+  const ContentSlidePanel({
+    super.key,
+    required this.config,
+    this.foregroundColor = Colors.white,
+    this.accentColor = const Color(0xFFC49A2A),
+    this.onCycleComplete,
+  });
+
+  @override
+  State<ContentSlidePanel> createState() => _ContentSlidePanelState();
+}
+
+class _ContentSlidePanelState extends State<ContentSlidePanel> {
+  late List<ContentSlideItem> _slides;
+  int _index = 0;
+  Timer? _timer;
+
+  PersisNewsCaptureResult? _newsResult;
+  bool _newsLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _slides = _buildActiveSlides();
+    _maybeLoadNews();
+    _scheduleNext();
+  }
+
+  @override
+  void didUpdateWidget(covariant ContentSlidePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final newSlides = _buildActiveSlides();
+    final durationChanged = oldWidget.config.slideDurationSeconds !=
+        widget.config.slideDurationSeconds;
+    if (newSlides.length != _slides.length || durationChanged) {
+      setState(() {
+        _slides = newSlides;
+        _index = 0;
+      });
+      _scheduleNext();
+    } else {
+      _slides = newSlides;
+    }
+    _maybeLoadNews();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  List<ContentSlideItem> _buildActiveSlides() {
+    if (!widget.config.contentSlideAktif) return const [];
+    final items = widget.config.contentSlideItems
+        .where((e) => e.aktif && e.type != ContentSlideType.berita)
+        .toList();
+    if (widget.config.contentSlideBeritaAktif) {
+      items.add(const ContentSlideItem(
+        id: '__berita_otomatis__',
+        type: ContentSlideType.berita,
+      ));
+    }
+    return items;
+  }
+
+  int _durationForSlide(ContentSlideItem slide) {
+    if (slide.type == ContentSlideType.video) {
+      return slide.videoDurationSeconds;
+    }
+    if (slide.type == ContentSlideType.gambar) {
+      return slide.imageDurationSeconds;
+    }
+    return widget.config.slideDurationSeconds;
+  }
+
+  void _scheduleNext() {
+    _timer?.cancel();
+
+    if (_slides.isEmpty) {
+      // ── Tidak ada slide sama sekali. Kalau ada pemanggil yang ──
+      // menunggu satu "putaran" selesai (mis. sequencer InfoPanel↔
+      // ContentSlidePanel), beri tahu instan supaya tidak macet
+      // menunggu selamanya.
+      if (widget.onCycleComplete != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.onCycleComplete?.call();
+        });
+      }
+      return;
+    }
+
+    if (_slides.length <= 1 && widget.onCycleComplete == null) {
+      // ── Perilaku ASLI: cuma 1 slide & tidak ada yang perlu ──
+      // diberi tahu → tidak usah dijadwalkan ulang sama sekali
+      // (hemat Timer/rebuild yang tidak perlu).
+      return;
+    }
+
+    final current = _slides[_index % _slides.length];
+    _timer = Timer(Duration(seconds: _durationForSlide(current)), () {
+      if (!mounted) return;
+      // ── Hitung index berikutnya DULU, supaya kita tahu persis ──
+      // kapan rotasi "kembali ke awal" (nextIndex == 0) — momen satu
+      // putaran penuh selesai. Berlaku juga untuk kasus 1 slide saja
+      // (nextIndex selalu 0 → tetap "menyelesaikan putaran" setiap
+      // durasinya, supaya sequencer bisa lanjut ke panel berikutnya).
+      final nextIndex = (_index + 1) % _slides.length;
+      setState(() => _index = nextIndex);
+      if (nextIndex == 0) {
+        widget.onCycleComplete?.call();
+      }
+      _scheduleNext();
+    });
+  }
+
+  Future<void> _maybeLoadNews() async {
+    if (!widget.config.contentSlideAktif) return;
+    if (!widget.config.contentSlideBeritaAktif) return;
+    if (_newsLoading) return;
+    setState(() => _newsLoading = true);
+    final result = await PersisNewsCaptureService.instance.getTodaysCapture();
+    if (!mounted) return;
+    setState(() {
+      _newsResult = result;
+      _newsLoading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_slides.isEmpty) return const SizedBox.shrink();
+    final slide = _slides[_index % _slides.length];
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 500),
+      child: Padding(
+        key: ValueKey('${slide.id}_$_index'),
+        padding: const EdgeInsets.all(16),
+        child: switch (slide.type) {
+          ContentSlideType.teks => _buildTeksSlide(slide),
+          ContentSlideType.video => _buildVideoSlide(slide),
+          ContentSlideType.berita => _buildBeritaSlide(),
+          ContentSlideType.gambar => _buildGambarSlide(slide),
+        },
+      ),
+    );
+  }
+
+  // ── Slide: Teks / Kata Mutiara ────────────────────────────────
+
+  Widget _buildTeksSlide(ContentSlideItem item) {
+    final shadow = _readableTextShadow();
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.format_quote_rounded,
+              color: widget.accentColor,
+              size: 32,
+              shadows: shadow,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              item.teks ?? '',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: widget.foregroundColor,
+                height: 1.4,
+                shadows: shadow,
+              ),
+            ),
+            if ((item.sumber ?? '').trim().isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                '— ${item.sumber}',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 13,
+                  fontStyle: FontStyle.italic,
+                  color: widget.accentColor,
+                  shadows: shadow,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Slide: Video ──────────────────────────────────────────────
+  // Routing: YouTube → YoutubePlayerWidget (bypass error 150-154)
+  //          Lainnya → InAppWebView
+
+  Widget _buildVideoSlide(ContentSlideItem item) {
+    final url = item.videoUrl?.trim() ?? '';
+    if (url.isEmpty) return const SizedBox.shrink();
+
+    final videoId = YoutubePlayer.convertUrlToId(url);
+
+    if (videoId != null) {
+      // ── YouTube: pakai youtube_player_flutter ──────────────────
+      return _YoutubeSlide(
+        key: ValueKey(videoId),
+        videoId: videoId,
+        judulVideo: item.judulVideo,
+        accentColor: widget.accentColor,
+      );
+    } else {
+      // ── Video langsung (mp4, dll.): pakai InAppWebView ─────────
+      return _DirectVideoSlide(
+        key: ValueKey(url),
+        url: url,
+        judulVideo: item.judulVideo,
+      );
+    }
+  }
+
+  // ── Slide: Gambar ─────────────────────────────────────────────
+  // File lokal hasil ImagePicker (galeri), diatur di pengaturan
+  // Konten → Panel Konten → tombol "Gambar". Durasi tampil per item
+  // memakai item.imageDurationSeconds (lihat _durationForSlide),
+  // pola yang sama seperti slide Video.
+
+  Widget _buildGambarSlide(ContentSlideItem item) {
+    final shadow = _readableTextShadow();
+    final path = item.imagePath?.trim();
+
+    if (path == null || path.isEmpty) {
+      return Center(
+        child: Text(
+          'Gambar tidak tersedia.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 12,
+              color: widget.foregroundColor.withValues(alpha: 0.9),
+              shadows: shadow),
+        ),
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Image.file(
+        File(path),
+        fit: BoxFit.contain,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (_, __, ___) => Center(
+          child: Text(
+            'Gagal memuat gambar.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 13,
+                color: widget.foregroundColor,
+                shadows: shadow),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── Slide: Berita Harian PERSIS ───────────────────────────────
+
+  Widget _buildBeritaSlide() {
+    final shadow = _readableTextShadow();
+
+    if (_newsLoading && _newsResult == null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2, color: widget.accentColor),
+            ),
+            const SizedBox(height: 10),
+            Text('Memuat berita PERSIS...',
+                style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12,
+                    color: widget.foregroundColor.withValues(alpha: 0.9),
+                    shadows: shadow)),
+          ],
+        ),
+      );
+    }
+
+    final result = _newsResult;
+    if (result == null) {
+      return Center(
+        child: Text(
+          'Berita PERSIS tidak tersedia saat ini.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 12,
+              color: widget.foregroundColor.withValues(alpha: 0.9),
+              shadows: shadow),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.newspaper_outlined,
+              color: widget.accentColor, size: 16, shadows: shadow),
+          const SizedBox(width: 6),
+          Text('BERITA PERSIS.OR.ID HARI INI',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: widget.accentColor,
+                letterSpacing: 0.4,
+                shadows: shadow,
+              )),
+        ]),
+        const SizedBox(height: 10),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.file(
+              result.imageFile,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => Center(
+                child: Text(
+                  result.judulBerita ?? 'Gagal memuat gambar berita.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 13,
+                      color: widget.foregroundColor,
+                      shadows: shadow),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// YOUTUBE SLIDE — pakai youtube_player_flutter
+// ═══════════════════════════════════════════════════════════════════
+
+class _YoutubeSlide extends StatefulWidget {
+  final String videoId;
+  final String? judulVideo;
+  final Color accentColor;
+
+  const _YoutubeSlide({
+    super.key,
+    required this.videoId,
+    this.judulVideo,
+    required this.accentColor,
+  });
+
+  @override
+  State<_YoutubeSlide> createState() => _YoutubeSlideState();
+}
+
+class _YoutubeSlideState extends State<_YoutubeSlide> {
+  late YoutubePlayerController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = YoutubePlayerController(
+      initialVideoId: widget.videoId,
+      flags: const YoutubePlayerFlags(
+        autoPlay: true,
+        mute: true, // wajib mute agar autoplay bekerja di Android
+        loop: true,
+        hideControls: true,
+        controlsVisibleAtStart: false,
+        disableDragSeek: true,
+        enableCaption: false,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Stack(
+        children: [
+          // ── Background hitam untuk area di luar video ─────────────
+          Positioned.fill(
+            child: Container(color: Colors.black),
+          ),
+
+          // ── Player — ukuran natural 16:9, tengah vertikal ─────────
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Center(
+                child: YoutubePlayer(
+                  controller: _ctrl,
+                  showVideoProgressIndicator: false,
+                  aspectRatio: 16 / 9,
+                ),
+              ),
+            ),
+          ),
+
+          // ── Overlay hitam penutup header YouTube ──────────────────
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 52,
+            child: Container(color: Colors.black),
+          ),
+
+          // ── Label judul slide di bawah (opsional) ─────────────────
+          if ((widget.judulVideo ?? '').trim().isNotEmpty)
+            Positioned(
+              left: 8,
+              right: 8,
+              bottom: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  widget.judulVideo!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 11,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// DIRECT VIDEO SLIDE — InAppWebView untuk URL non-YouTube (mp4, dll.)
+// ═══════════════════════════════════════════════════════════════════
+
+class _DirectVideoSlide extends StatelessWidget {
+  final String url;
+  final String? judulVideo;
+
+  const _DirectVideoSlide({super.key, required this.url, this.judulVideo});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: InAppWebView(
+              initialUrlRequest: URLRequest(url: WebUri(url)),
+              initialSettings: InAppWebViewSettings(
+                javaScriptEnabled: true,
+                mediaPlaybackRequiresUserGesture: false,
+                transparentBackground: true,
+                disableHorizontalScroll: true,
+                disableVerticalScroll: true,
+                supportZoom: false,
+                allowsInlineMediaPlayback: true,
+                userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+                    'AppleWebKit/537.36 (KHTML, like Gecko) '
+                    'Chrome/124.0.0.0 Safari/537.36',
+              ),
+            ),
+          ),
+          if ((judulVideo ?? '').trim().isNotEmpty)
+            Positioned(
+              left: 8,
+              right: 8,
+              bottom: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  judulVideo!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 11,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+List<Shadow> _readableTextShadow({double intensity = 1.0}) => [
+      Shadow(
+          color: Colors.black.withValues(alpha: 0.55 * intensity),
+          offset: const Offset(-0.6, -0.6),
+          blurRadius: 1.5),
+      Shadow(
+          color: Colors.black.withValues(alpha: 0.55 * intensity),
+          offset: const Offset(0.6, -0.6),
+          blurRadius: 1.5),
+      Shadow(
+          color: Colors.black.withValues(alpha: 0.55 * intensity),
+          offset: const Offset(-0.6, 0.6),
+          blurRadius: 1.5),
+      Shadow(
+          color: Colors.black.withValues(alpha: 0.55 * intensity),
+          offset: const Offset(0.6, 0.6),
+          blurRadius: 1.5),
+      Shadow(
+        color: Colors.black.withValues(alpha: 0.45 * intensity),
+        offset: const Offset(0, 1.5),
+        blurRadius: 5,
+      ),
+    ];

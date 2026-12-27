@@ -1,0 +1,627 @@
+// ═══════════════════════════════════════════════════════════════════
+// FILE: lib/pages/display/models/display_config.dart
+// DESKRIPSI: Model konfigurasi Display Mode
+// ═══════════════════════════════════════════════════════════════════
+
+import 'dart:convert';
+import 'package:flutter/material.dart';
+
+// ─── Enum ─────────────────────────────────────────────────────────
+
+enum DisplayThemeMode { darkMasjid, greenPersis, navyIslamic, purpleRoyal }
+
+enum DisplayBackground { solidTheme, photoMasjid }
+
+enum DisplayOrientation { landscape, portrait }
+
+enum RunningTextSpeed { lambat, normal, cepat }
+
+enum DisplayLayoutTemplate { klasik, sidebarJam }
+
+extension DisplayLayoutTemplateExt on DisplayLayoutTemplate {
+  String get label => switch (this) {
+        DisplayLayoutTemplate.klasik => 'Klasik',
+        DisplayLayoutTemplate.sidebarJam => 'Sidebar & Jam Analog',
+      };
+}
+
+/// Jenis konten pada panel slide (kata mutiara / hadits / quran, video,
+/// berita, gambar).
+/// PENTING: `gambar` ditaruh di AKHIR enum (bukan disisipkan di tengah)
+/// supaya index `berita` (dipakai untuk serialisasi toJson/fromJson)
+/// tidak bergeser dan merusak data lama yang sudah tersimpan.
+enum ContentSlideType { teks, video, berita, gambar }
+
+// ─── Extensions ───────────────────────────────────────────────────
+
+extension DisplayThemeModeExt on DisplayThemeMode {
+  String get label => switch (this) {
+        DisplayThemeMode.darkMasjid => 'Dark Masjid',
+        DisplayThemeMode.greenPersis => 'Green PERSIS',
+        DisplayThemeMode.navyIslamic => 'Navy Islamic',
+        DisplayThemeMode.purpleRoyal => 'Purple Royal',
+      };
+
+  Color get background => switch (this) {
+        // ── Dulu Color(0xFF0A0A0A) (hitam pekat) — sekarang putih, ──
+        // sesuai permintaan Abu untuk template Sidebar & Jam Analog.
+        DisplayThemeMode.darkMasjid =>
+          const Color(0xFF0A0A0A), //Color(0xFFFFFFFF),
+        DisplayThemeMode.greenPersis => const Color(0xFF1B5E20),
+        DisplayThemeMode.navyIslamic => const Color(0xFF0D1B3E),
+        DisplayThemeMode.purpleRoyal => const Color(0xFF2D1B5E),
+      };
+
+  Color get surface => switch (this) {
+        DisplayThemeMode.darkMasjid => const Color(0xFF1A1A1A),
+        DisplayThemeMode.greenPersis => const Color(0xFF1A5C30),
+        DisplayThemeMode.navyIslamic => const Color(0xFF162450),
+        DisplayThemeMode.purpleRoyal => const Color(0xFF3D2870),
+      };
+
+  Color get card => switch (this) {
+        DisplayThemeMode.darkMasjid => const Color(0xFF242424),
+        DisplayThemeMode.greenPersis => const Color(0xFF1E6B38),
+        DisplayThemeMode.navyIslamic => const Color(0xFF1A2D5E),
+        DisplayThemeMode.purpleRoyal => const Color(0xFF4A3280),
+      };
+
+  Color get salatBarBg => switch (this) {
+        DisplayThemeMode.darkMasjid => const Color(0xFF111111),
+        DisplayThemeMode.greenPersis => const Color(0xFF0D3B1F),
+        DisplayThemeMode.navyIslamic => const Color(0xFF0A1428),
+        DisplayThemeMode.purpleRoyal => const Color(0xFF1A0F3E),
+      };
+
+  // Warna highlight waktu aktif per tema
+  Color get activeColor => switch (this) {
+        DisplayThemeMode.darkMasjid => const Color(0xFFC49A2A),
+        DisplayThemeMode.greenPersis => const Color(0xFFC49A2A),
+        DisplayThemeMode.navyIslamic => const Color(0xFF4FC3F7),
+        DisplayThemeMode.purpleRoyal => const Color(0xFFCE93D8),
+      };
+
+  static const Color gold = Color(0xFFC49A2A);
+  static const Color white = Colors.white;
+  static const Color white70 = Color(0xB3FFFFFF);
+  static const Color white54 = Color(0x8AFFFFFF);
+  static const Color white30 = Color(0x4DFFFFFF);
+}
+
+extension ContentSlideTypeExt on ContentSlideType {
+  String get label => switch (this) {
+        ContentSlideType.teks => 'Kata Mutiara / Hadits / Qur\'an',
+        ContentSlideType.video => 'Video (URL)',
+        ContentSlideType.berita => 'Berita PERSIS (Otomatis)',
+        ContentSlideType.gambar => 'Gambar',
+      };
+
+  IconData get icon => switch (this) {
+        ContentSlideType.teks => Icons.format_quote_outlined,
+        ContentSlideType.video => Icons.smart_display_outlined,
+        ContentSlideType.berita => Icons.newspaper_outlined,
+        ContentSlideType.gambar => Icons.image_outlined,
+      };
+}
+
+// ─── Running Text Item ────────────────────────────────────────────
+
+class RunningTextItem {
+  final String id;
+  final String teks;
+  final bool aktif;
+
+  const RunningTextItem({
+    required this.id,
+    required this.teks,
+    this.aktif = true,
+  });
+
+  RunningTextItem copyWith({String? teks, bool? aktif}) => RunningTextItem(
+        id: id,
+        teks: teks ?? this.teks,
+        aktif: aktif ?? this.aktif,
+      );
+
+  Map<String, dynamic> toJson() => {'id': id, 'teks': teks, 'aktif': aktif};
+
+  factory RunningTextItem.fromJson(Map<String, dynamic> j) => RunningTextItem(
+        id: j['id'] as String,
+        teks: j['teks'] as String,
+        aktif: j['aktif'] as bool? ?? true,
+      );
+}
+
+// ─── Content Slide Item (Kata Mutiara / Video / Berita / Gambar) ──
+
+/// Item konten untuk panel slide di area kosong display.
+/// - [ContentSlideType.teks]   → pakai [teks] & opsional [sumber] (mis. "QS. Al-Baqarah: 2")
+/// - [ContentSlideType.video]  → pakai [videoUrl] (YouTube atau link video langsung)
+/// - [ContentSlideType.berita] → otomatis diisi ulang setiap hari oleh app
+///   (screenshot WebView dari persis.or.id), [judulBerita] & [tanggalCapture]
+///   hanya cache tampilan terakhir, bukan sumber kebenaran utama.
+/// - [ContentSlideType.gambar] → pakai [imagePath] (path file lokal hasil
+///   ImagePicker dari galeri), durasi tampil terpisah lewat
+///   [imageDurationSeconds] (pola sama seperti video).
+class ContentSlideItem {
+  final String id;
+  final ContentSlideType type;
+  final bool aktif;
+
+  // Untuk type == teks
+  final String? teks;
+  final String? sumber; // contoh: "HR. Bukhari", "QS. Al-Baqarah: 2"
+
+  // Untuk type == video
+  final String? videoUrl;
+  final String? judulVideo;
+
+  /// Durasi tampil video ini di carousel, dalam detik.
+  /// Berbeda dari [DisplayConfig.slideDurationSeconds] (yang dipakai untuk
+  /// slide teks & berita) — video butuh durasi lebih lama dan diatur per
+  /// item, bukan global. Default 600 detik (10 menit).
+  final int videoDurationSeconds;
+
+  // Untuk type == berita (di-generate otomatis, item ini biasanya tunggal/singleton)
+  final String? judulBerita;
+  final String? screenshotPath; // path file PNG hasil capture WebView
+  final DateTime? tanggalCapture;
+
+  // Untuk type == gambar
+  final String? imagePath; // path file lokal hasil ImagePicker dari galeri
+
+  /// Durasi tampil gambar ini di carousel, dalam detik. Pola sama seperti
+  /// [videoDurationSeconds]. Default 600 detik (10 menit).
+  final int imageDurationSeconds;
+
+  const ContentSlideItem({
+    required this.id,
+    required this.type,
+    this.aktif = true,
+    this.teks,
+    this.sumber,
+    this.videoUrl,
+    this.judulVideo,
+    this.videoDurationSeconds = 600,
+    this.judulBerita,
+    this.screenshotPath,
+    this.tanggalCapture,
+    this.imagePath,
+    this.imageDurationSeconds = 600,
+  });
+
+  ContentSlideItem copyWith({
+    bool? aktif,
+    String? teks,
+    String? sumber,
+    String? videoUrl,
+    String? judulVideo,
+    int? videoDurationSeconds,
+    String? judulBerita,
+    String? screenshotPath,
+    DateTime? tanggalCapture,
+    String? imagePath,
+    int? imageDurationSeconds,
+  }) =>
+      ContentSlideItem(
+        id: id,
+        type: type,
+        aktif: aktif ?? this.aktif,
+        teks: teks ?? this.teks,
+        sumber: sumber ?? this.sumber,
+        videoUrl: videoUrl ?? this.videoUrl,
+        judulVideo: judulVideo ?? this.judulVideo,
+        videoDurationSeconds: videoDurationSeconds ?? this.videoDurationSeconds,
+        judulBerita: judulBerita ?? this.judulBerita,
+        screenshotPath: screenshotPath ?? this.screenshotPath,
+        tanggalCapture: tanggalCapture ?? this.tanggalCapture,
+        imagePath: imagePath ?? this.imagePath,
+        imageDurationSeconds: imageDurationSeconds ?? this.imageDurationSeconds,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'type': type.index,
+        'aktif': aktif,
+        'teks': teks,
+        'sumber': sumber,
+        'videoUrl': videoUrl,
+        'judulVideo': judulVideo,
+        'videoDurationSeconds': videoDurationSeconds,
+        'judulBerita': judulBerita,
+        'screenshotPath': screenshotPath,
+        'tanggalCapture': tanggalCapture?.toIso8601String(),
+        'imagePath': imagePath,
+        'imageDurationSeconds': imageDurationSeconds,
+      };
+
+  factory ContentSlideItem.fromJson(Map<String, dynamic> j) => ContentSlideItem(
+        id: j['id'] as String,
+        type: ContentSlideType.values[j['type'] as int? ?? 0],
+        aktif: j['aktif'] as bool? ?? true,
+        teks: j['teks'] as String?,
+        sumber: j['sumber'] as String?,
+        videoUrl: j['videoUrl'] as String?,
+        judulVideo: j['judulVideo'] as String?,
+        videoDurationSeconds: j['videoDurationSeconds'] as int? ?? 600,
+        judulBerita: j['judulBerita'] as String?,
+        screenshotPath: j['screenshotPath'] as String?,
+        tanggalCapture: j['tanggalCapture'] != null
+            ? DateTime.tryParse(j['tanggalCapture'] as String)
+            : null,
+        imagePath: j['imagePath'] as String?,
+        imageDurationSeconds: j['imageDurationSeconds'] as int? ?? 600,
+      );
+}
+
+// ─── Display Config ───────────────────────────────────────────────
+
+class DisplayConfig {
+  // Tampilan
+  final String namaMasjid;
+  final DisplayThemeMode theme;
+  final DisplayBackground background;
+  final DisplayOrientation orientation;
+  final String? backgroundImagePath; // path foto lokal
+
+  // Konten panel
+  final bool showBayanganKiblat;
+  final bool showRashdulQiblat;
+  final bool showRealtimeSunMoon;
+  final bool showGerhana;
+  final int slideDurationSeconds; // 5, 10, 15
+
+  // Running text
+  final bool runningTextAktif;
+  final List<RunningTextItem> runningTextItems;
+  final RunningTextSpeed runningTextSpeed;
+  final Color runningTextColor;
+  final Color runningTextBgColor;
+  final DisplayLayoutTemplate layoutTemplate;
+
+  // Panel Konten Tambahan (kata mutiara/hadits/quran, video, berita persis.or.id, gambar)
+  final bool contentSlideAktif;
+  final List<ContentSlideItem> contentSlideItems;
+  final bool
+      contentSlideBeritaAktif; // toggle khusus untuk fitur berita otomatis
+
+  // Jadwal salat
+  final bool showSyuruk;
+  final bool showDuha;
+  final bool showAkhirIsya;
+
+  // ── Countdown Iqamah & Khutbah Jumat ──────────────────────────
+  final bool iqamahCountdownAktif;
+
+  /// Menit dari azan → iqamah, per nama waktu salat wajib.
+  /// Key: 'Subuh', 'Zuhur', 'Asar', 'Magrib', 'Isya'
+  final Map<String, int> iqamahCountdownMenit;
+
+  final bool jumatCountdownAktif;
+
+  /// Menit dari azan Jumat → mulai salat Jumat (durasi khutbah).
+  /// Menggantikan iqamahCountdownMenit['Zuhur'] khusus di hari Jumat.
+  final int jumatCountdownMenit;
+
+  /// Jendela waktu azan (menit) sebelum layar pindah ke fullscreen
+  /// countdown iqamah/khutbah Jumat. Selama menit ini, tampilan masih
+  /// normal (salat bar, badge "Menjelang...", dst) — memberi waktu
+  /// untuk azan berkumandang dulu sebelum countdown muncul.
+  final int azanDelayMenit;
+
+  static const Map<String, int> defaultIqamahMenit = {
+    'Subuh': 10,
+    'Zuhur': 5,
+    'Asar': 5,
+    'Magrib': 5,
+    'Isya': 5,
+  };
+
+  const DisplayConfig({
+    this.namaMasjid = 'Masjid',
+    this.theme = DisplayThemeMode.darkMasjid,
+    this.background = DisplayBackground.solidTheme,
+    this.orientation = DisplayOrientation.landscape,
+    this.backgroundImagePath,
+    this.showBayanganKiblat = true,
+    this.showRashdulQiblat = true,
+    this.showRealtimeSunMoon = true,
+    this.showGerhana = true,
+    this.slideDurationSeconds = 8,
+    this.runningTextAktif = true,
+    this.runningTextItems = const [],
+    this.runningTextSpeed = RunningTextSpeed.normal,
+    this.runningTextColor = Colors.white,
+    this.runningTextBgColor = const Color(0xFF0D3B1F),
+    this.layoutTemplate = DisplayLayoutTemplate.klasik,
+    this.contentSlideAktif = true,
+    this.contentSlideItems = const [],
+    this.contentSlideBeritaAktif = true,
+    this.showSyuruk = true,
+    this.showDuha = true,
+    this.showAkhirIsya = true,
+    this.iqamahCountdownAktif = true,
+    this.iqamahCountdownMenit = defaultIqamahMenit,
+    this.jumatCountdownAktif = true,
+    this.jumatCountdownMenit = 30,
+    this.azanDelayMenit = 5,
+  });
+
+  DisplayConfig copyWith({
+    String? namaMasjid,
+    DisplayThemeMode? theme,
+    DisplayBackground? background,
+    DisplayOrientation? orientation,
+    String? backgroundImagePath,
+    bool? showBayanganKiblat,
+    bool? showRashdulQiblat,
+    bool? showRealtimeSunMoon,
+    bool? showGerhana,
+    int? slideDurationSeconds,
+    bool? runningTextAktif,
+    List<RunningTextItem>? runningTextItems,
+    RunningTextSpeed? runningTextSpeed,
+    Color? runningTextColor,
+    Color? runningTextBgColor,
+    DisplayLayoutTemplate? layoutTemplate,
+    bool? contentSlideAktif,
+    List<ContentSlideItem>? contentSlideItems,
+    bool? contentSlideBeritaAktif,
+    bool? showSyuruk,
+    bool? showDuha,
+    bool? showAkhirIsya,
+    bool? iqamahCountdownAktif,
+    Map<String, int>? iqamahCountdownMenit,
+    bool? jumatCountdownAktif,
+    int? jumatCountdownMenit,
+    int? azanDelayMenit,
+  }) =>
+      DisplayConfig(
+        namaMasjid: namaMasjid ?? this.namaMasjid,
+        theme: theme ?? this.theme,
+        background: background ?? this.background,
+        orientation: orientation ?? this.orientation,
+        backgroundImagePath: backgroundImagePath ?? this.backgroundImagePath,
+        showBayanganKiblat: showBayanganKiblat ?? this.showBayanganKiblat,
+        showRashdulQiblat: showRashdulQiblat ?? this.showRashdulQiblat,
+        showRealtimeSunMoon: showRealtimeSunMoon ?? this.showRealtimeSunMoon,
+        showGerhana: showGerhana ?? this.showGerhana,
+        slideDurationSeconds: slideDurationSeconds ?? this.slideDurationSeconds,
+        runningTextAktif: runningTextAktif ?? this.runningTextAktif,
+        runningTextItems: runningTextItems ?? this.runningTextItems,
+        runningTextSpeed: runningTextSpeed ?? this.runningTextSpeed,
+        runningTextColor: runningTextColor ?? this.runningTextColor,
+        runningTextBgColor: runningTextBgColor ?? this.runningTextBgColor,
+        layoutTemplate: layoutTemplate ?? this.layoutTemplate,
+        contentSlideAktif: contentSlideAktif ?? this.contentSlideAktif,
+        contentSlideItems: contentSlideItems ?? this.contentSlideItems,
+        contentSlideBeritaAktif:
+            contentSlideBeritaAktif ?? this.contentSlideBeritaAktif,
+        showSyuruk: showSyuruk ?? this.showSyuruk,
+        showDuha: showDuha ?? this.showDuha,
+        showAkhirIsya: showAkhirIsya ?? this.showAkhirIsya,
+        iqamahCountdownAktif: iqamahCountdownAktif ?? this.iqamahCountdownAktif,
+        iqamahCountdownMenit: iqamahCountdownMenit ?? this.iqamahCountdownMenit,
+        jumatCountdownAktif: jumatCountdownAktif ?? this.jumatCountdownAktif,
+        jumatCountdownMenit: jumatCountdownMenit ?? this.jumatCountdownMenit,
+        azanDelayMenit: azanDelayMenit ?? this.azanDelayMenit,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'namaMasjid': namaMasjid,
+        'theme': theme.index,
+        'background': background.index,
+        'orientation': orientation.index,
+        'backgroundImagePath': backgroundImagePath,
+        'showBayanganKiblat': showBayanganKiblat,
+        'showRashdulQiblat': showRashdulQiblat,
+        'showRealtimeSunMoon': showRealtimeSunMoon,
+        'showGerhana': showGerhana,
+        'slideDurationSeconds': slideDurationSeconds,
+        'runningTextAktif': runningTextAktif,
+        'runningTextItems': runningTextItems.map((e) => e.toJson()).toList(),
+        'runningTextSpeed': runningTextSpeed.index,
+        'runningTextColor': runningTextColor.toARGB32(),
+        'runningTextBgColor': runningTextBgColor.toARGB32(),
+        'layoutTemplate': layoutTemplate.index,
+        'contentSlideAktif': contentSlideAktif,
+        'contentSlideItems': contentSlideItems.map((e) => e.toJson()).toList(),
+        'contentSlideBeritaAktif': contentSlideBeritaAktif,
+        'showSyuruk': showSyuruk,
+        'showDuha': showDuha,
+        'showAkhirIsya': showAkhirIsya,
+        'iqamahCountdownAktif': iqamahCountdownAktif,
+        'iqamahCountdownMenit': iqamahCountdownMenit,
+        'jumatCountdownAktif': jumatCountdownAktif,
+        'jumatCountdownMenit': jumatCountdownMenit,
+        'azanDelayMenit': azanDelayMenit,
+      };
+
+  factory DisplayConfig.fromJson(Map<String, dynamic> j) => DisplayConfig(
+        namaMasjid: j['namaMasjid'] as String? ?? 'Masjid',
+        theme: DisplayThemeMode.values[j['theme'] as int? ?? 0],
+        background: DisplayBackground.values[j['background'] as int? ?? 0],
+        orientation: DisplayOrientation.values[j['orientation'] as int? ?? 0],
+        backgroundImagePath: j['backgroundImagePath'] as String?,
+        showBayanganKiblat: j['showBayanganKiblat'] as bool? ?? true,
+        showRashdulQiblat: j['showRashdulQiblat'] as bool? ?? true,
+        showRealtimeSunMoon: j['showRealtimeSunMoon'] as bool? ?? true,
+        showGerhana: j['showGerhana'] as bool? ?? true,
+        slideDurationSeconds: j['slideDurationSeconds'] as int? ?? 8,
+        runningTextAktif: j['runningTextAktif'] as bool? ?? true,
+        runningTextItems: (j['runningTextItems'] as List<dynamic>? ?? [])
+            .map((e) => RunningTextItem.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        runningTextSpeed:
+            RunningTextSpeed.values[j['runningTextSpeed'] as int? ?? 1],
+        runningTextColor: Color(j['runningTextColor'] as int? ?? 0xFFFFFFFF),
+        runningTextBgColor:
+            Color(j['runningTextBgColor'] as int? ?? 0xFF0D3B1F),
+        layoutTemplate:
+            DisplayLayoutTemplate.values[j['layoutTemplate'] as int? ?? 0],
+        contentSlideAktif: j['contentSlideAktif'] as bool? ?? true,
+        contentSlideItems: (j['contentSlideItems'] as List<dynamic>? ?? [])
+            .map((e) => ContentSlideItem.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        contentSlideBeritaAktif: j['contentSlideBeritaAktif'] as bool? ?? true,
+        showSyuruk: j['showSyuruk'] as bool? ?? true,
+        showDuha: j['showDuha'] as bool? ?? true,
+        showAkhirIsya: j['showAkhirIsya'] as bool? ?? true,
+        iqamahCountdownAktif: j['iqamahCountdownAktif'] as bool? ?? true,
+        iqamahCountdownMenit:
+            (j['iqamahCountdownMenit'] as Map<String, dynamic>?)?.map(
+                  (k, v) => MapEntry(k, v as int),
+                ) ??
+                defaultIqamahMenit,
+        jumatCountdownAktif: j['jumatCountdownAktif'] as bool? ?? true,
+        jumatCountdownMenit: j['jumatCountdownMenit'] as int? ?? 30,
+        azanDelayMenit: j['azanDelayMenit'] as int? ?? 5,
+      );
+
+  String toJsonString() => jsonEncode(toJson());
+
+  factory DisplayConfig.fromJsonString(String s) =>
+      DisplayConfig.fromJson(jsonDecode(s) as Map<String, dynamic>);
+}
+
+// ─── Iqamah Countdown State (shared helper) ───────────────────────
+//
+// Dipakai oleh DisplayPage untuk menentukan apakah layar harus masuk
+// mode fullscreen countdown (hanya countdown yang tampil, semua zona
+// lain disembunyikan total dari widget tree).
+
+class IqamahCountdownState {
+  final String label;
+  final Duration sisa;
+  final bool isJumat;
+
+  const IqamahCountdownState({
+    required this.label,
+    required this.sisa,
+    required this.isJumat,
+  });
+}
+
+/// Cek apakah sekarang berada dalam window countdown iqamah (setelah
+/// azan, sebelum target iqamah) atau countdown khutbah Jumat (khusus
+/// Zuhur di hari Jumat, menggantikan countdown iqamah biasa).
+/// Return null jika tidak sedang dalam window countdown manapun.
+IqamahCountdownState? computeIqamahState({
+  required List<Map<String, dynamic>> waktuSalat,
+  required DateTime now,
+  required DisplayConfig config,
+}) {
+  if (waktuSalat.isEmpty) return null;
+  const waktuWajib = ['Subuh', 'Zuhur', 'Asar', 'Magrib', 'Isya'];
+  final isJumatHariIni = now.weekday == DateTime.friday;
+
+  DateTime? parseJam(String jam) {
+    try {
+      final p = jam.split(':');
+      if (p.length != 2) return null;
+      return DateTime(
+          now.year, now.month, now.day, int.parse(p[0]), int.parse(p[1]));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  for (final w in waktuSalat) {
+    final nama = w['nama'] as String;
+    if (!waktuWajib.contains(nama)) continue;
+
+    final adzan = parseJam(w['jam'] as String);
+    if (adzan == null || now.isBefore(adzan)) continue;
+
+    final pakaiJumat =
+        isJumatHariIni && nama == 'Zuhur' && config.jumatCountdownAktif;
+    final pakaiIqamah = !pakaiJumat && config.iqamahCountdownAktif;
+    if (!pakaiJumat && !pakaiIqamah) continue;
+
+    // ── Jendela waktu azan ────────────────────────────────────────
+    // Selama azanDelayMenit pertama setelah azan, layar TIDAK pindah
+    // ke fullscreen countdown — tetap tampilan normal, supaya ada
+    // waktu untuk azan berkumandang dulu.
+    final delayEnd = adzan.add(Duration(minutes: config.azanDelayMenit));
+    if (now.isBefore(delayEnd)) continue;
+
+    final menit = pakaiJumat
+        ? config.jumatCountdownMenit
+        : (config.iqamahCountdownMenit[nama] ?? 10);
+    // ── Target iqamah dihitung dari AKHIR jendela azan, bukan dari
+    // waktu azan itu sendiri. Jadi kalau delay azan 5 menit dan
+    // iqamah 5 menit, total dari azan → iqamah = 10 menit, bukan 5.
+    final target = delayEnd.add(Duration(minutes: menit));
+
+    if (now.isBefore(target)) {
+      return IqamahCountdownState(
+        label: pakaiJumat ? 'Menjelang Salat Jumat' : 'Iqamah $nama',
+        sisa: target.difference(now),
+        isJumat: pakaiJumat,
+      );
+    }
+  }
+  return null;
+}
+
+// ─── Azan Window State (shared helper) ────────────────────────────
+//
+// Dipakai oleh DisplayPage untuk menampilkan teks fullscreen "Telah
+// masuk waktu Salat [Nama]" selama jendela azanDelayMenit, SEBELUM
+// pindah ke fullscreen Countdown Iqamah/Khutbah Jumat.
+
+class AzanWindowState {
+  final String label;
+  final bool isJumat;
+
+  const AzanWindowState({required this.label, required this.isJumat});
+}
+
+/// Cek apakah sekarang berada dalam jendela waktu azan (dari saat azan
+/// berkumandang, selama azanDelayMenit ke depan). Return null jika
+/// tidak sedang dalam jendela azan manapun.
+AzanWindowState? computeAzanState({
+  required List<Map<String, dynamic>> waktuSalat,
+  required DateTime now,
+  required DisplayConfig config,
+}) {
+  if (waktuSalat.isEmpty) return null;
+  if (config.azanDelayMenit <= 0) return null;
+  const waktuWajib = ['Subuh', 'Zuhur', 'Asar', 'Magrib', 'Isya'];
+  final isJumatHariIni = now.weekday == DateTime.friday;
+
+  DateTime? parseJam(String jam) {
+    try {
+      final p = jam.split(':');
+      if (p.length != 2) return null;
+      return DateTime(
+          now.year, now.month, now.day, int.parse(p[0]), int.parse(p[1]));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  for (final w in waktuSalat) {
+    final nama = w['nama'] as String;
+    if (!waktuWajib.contains(nama)) continue;
+
+    final adzan = parseJam(w['jam'] as String);
+    if (adzan == null || now.isBefore(adzan)) continue;
+
+    final pakaiJumat =
+        isJumatHariIni && nama == 'Zuhur' && config.jumatCountdownAktif;
+    final pakaiIqamah = !pakaiJumat && config.iqamahCountdownAktif;
+    if (!pakaiJumat && !pakaiIqamah) continue;
+
+    final delayEnd = adzan.add(Duration(minutes: config.azanDelayMenit));
+    if (now.isBefore(delayEnd)) {
+      return AzanWindowState(
+        label: pakaiJumat
+            ? 'Telah Masuk Waktu Salat Jumat'
+            : 'Telah Masuk Waktu Salat $nama',
+        isJumat: pakaiJumat,
+      );
+    }
+  }
+  return null;
+}

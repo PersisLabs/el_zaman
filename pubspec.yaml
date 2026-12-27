@@ -1,0 +1,73 @@
+name: el_zaman
+description: el-Zaman - Jam Masjid Digital, Dewan Hisab dan Rukyat PP Persatuan Islam
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  persis_times: ^1.0.43
+  geolocator: ^12.0.0
+  geocoding: ^3.0.0
+  http: ^1.2.0
+  flutter_timezone: ^3.0.0
+  provider: ^6.1.2
+  intl: ^0.20.2
+  shared_preferences: ^2.5.5
+  cupertino_icons: ^1.0.8
+  google_fonts: ^6.3.2
+  path_provider: ^2.1.4
+  permission_handler: ^12.0.1
+  flutter_local_notifications: ^17.1.2
+  audioplayers: ^6.7.1
+  timezone: ^0.9.4
+  device_info_plus: ^13.1.0
+  home_widget: ^0.7.0
+  workmanager: ^0.9.0+3
+  google_maps_flutter: ^2.17.1
+  flutter_typeahead: ^6.0.0
+  image_picker: ^1.1.2
+  uuid: ^4.4.0
+  flutter_inappwebview: ^6.1.5
+  youtube_player_flutter: ^9.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icons/icon_elzaman.png"
+
+flutter:
+  uses-material-design: true
+  generate: true
+
+  assets:
+    - assets/images/
+    - assets/icons/
+    - assets/sounds/adzan.mp3
+
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Regular.ttf
+        - asset: assets/fonts/Poppins-Bold.ttf
+
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.otf
+        - asset: assets/fonts/Inter-Bold.otf
+
+    - family: ElMessiri
+      fonts:
+        - asset: assets/fonts/ElMessiri-Regular.ttf
+        - asset: assets/fonts/ElMessiri-Bold.ttf

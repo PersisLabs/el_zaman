@@ -1,0 +1,643 @@
+// ═══════════════════════════════════════════════════════════════════
+// FILE: lib/pages/display/display_settings_grid.dart
+// ═══════════════════════════════════════════════════════════════════
+
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:persis_times/persis_times.dart';
+
+import '../../providers/location_provider.dart';
+import '../../providers/settings_provider.dart';
+//import 'models/display_config.dart';
+import 'display_settings_pages.dart';
+import 'display_page.dart';
+import 'services/display_prefs.dart';
+
+// ── Warna brand ─────────────────────────────────────────────────────
+const Color _brandGreenDark = Color(0xFF0F3D24);
+const Color _brandGreen = Color(0xFF1A5C30);
+const Color _brandGreenLight = Color(0xFF2E7D45);
+const Color _brandGold = Color(0xFFE0B23C);
+const Color _brandCream = Color(0xFFF8F5EE);
+
+// ═══════════════════════════════════════════════════════════════════
+// WIDGET UTAMA
+// ═══════════════════════════════════════════════════════════════════
+
+class DisplaySettingsGridPage extends StatefulWidget {
+  final DisplayConfig config;
+
+  /// true  → dibuka dari splash. Setelah SIMPAN, pushReplacement ke DisplayPage.
+  /// false → dibuka dari tombol gear di DisplayPage. Setelah SIMPAN, pop
+  ///         membawa config terbaru. Ada tombol back overlay di header.
+  final bool isInitialSetup;
+
+  const DisplaySettingsGridPage({
+    super.key,
+    required this.config,
+    this.isInitialSetup = true,
+  });
+
+  @override
+  State<DisplaySettingsGridPage> createState() =>
+      _DisplaySettingsGridPageState();
+}
+
+class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
+  late DisplayConfig _cfg;
+  bool _saving = false;
+
+  // ── Toggle tanggal Masehi / Hijriah ────────────────────────────
+  Timer? _dateToggleTimer;
+  bool _showMasehi = true;
+  String _tanggalHijriah = '';
+
+  static const _namaHari = [
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    "Jum'at",
+    'Sabtu',
+    'Minggu',
+  ];
+  static const _namaBulan = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+
+  String get _tanggalMasehi {
+    final now = DateTime.now();
+    return '${_namaHari[now.weekday - 1]}, ${now.day} '
+        '${_namaBulan[now.month - 1]} ${now.year}';
+  }
+
+  // ── Lifecycle ───────────────────────────────────────────────────
+
+  @override
+  void initState() {
+    super.initState();
+    _cfg = widget.config;
+
+    _dateToggleTimer = Timer.periodic(
+      const Duration(seconds: 4),
+      (_) {
+        if (mounted) setState(() => _showMasehi = !_showMasehi);
+      },
+    );
+
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _hitungTanggalHijriah());
+  }
+
+  @override
+  void dispose() {
+    _dateToggleTimer?.cancel();
+    super.dispose();
+  }
+
+  // ── Hitung tanggal Hijriah ──────────────────────────────────────
+
+  void _hitungTanggalHijriah() {
+    final settings = context.read<SettingsProvider>();
+    final now = DateTime.now();
+    final cs = CalendarService();
+
+    final raw = settings.kalenderKey == 'turki'
+        ? cs.serviceKalenderHijriahTURKI(now.day, now.month, now.year)
+        : cs.serviceKalenderHijriahMABIMS(now.day, now.month, now.year);
+
+    final parts = raw.split('|');
+    final hijri = parts.length > 1 ? parts[1].trim() : raw.trim();
+    final hari = _namaHari[now.weekday - 1];
+
+    if (!mounted) return;
+    setState(() => _tanggalHijriah = '$hari, $hijri');
+  }
+
+  // ── Navigasi ke halaman kategori ───────────────────────────────
+
+  Future<void> _openCategory(Widget Function(DisplayConfig) builder) async {
+    final result = await Navigator.push<DisplayConfig>(
+      context,
+      MaterialPageRoute(builder: (_) => builder(_cfg)),
+    );
+    if (result != null && mounted) setState(() => _cfg = result);
+  }
+
+  // ── Simpan ─────────────────────────────────────────────────────
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await Future.wait([
+        DisplayPrefs.save(_cfg),
+        context.read<SettingsProvider>().saveAll(),
+      ]);
+      if (!mounted) return;
+
+      if (widget.isInitialSetup) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const DisplayPage()),
+        );
+      } else {
+        Navigator.pop(context, _cfg);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal menyimpan: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  // ── Daftar kategori ─────────────────────────────────────────────
+
+  List<_GridCategory> get _categories => [
+        _GridCategory(
+          label: 'Tampilan',
+          description: 'Orientasi layar, background, dan tema warna',
+          icon: Icons.palette_outlined,
+          gradient: const [Color(0xFFB983F2), Color(0xFF7B3FF2)],
+          onTap: () => _openCategory((cfg) => DisplayTampilanPage(config: cfg)),
+        ),
+        _GridCategory(
+          label: 'Konten',
+          description: 'Panel info, durasi slide, dan panel konten',
+          icon: Icons.widgets_outlined,
+          gradient: const [Color(0xFF64B5F6), Color(0xFF1565C0)],
+          onTap: () => _openCategory((cfg) => DisplayKontenPage(config: cfg)),
+        ),
+        _GridCategory(
+          label: 'Teks Berjalan',
+          description: 'Pengumuman berjalan di bagian bawah layar',
+          icon: Icons.text_fields,
+          gradient: const [Color(0xFFFFB74D), Color(0xFFE65100)],
+          onTap: () =>
+              _openCategory((cfg) => DisplayRunningTextPage(config: cfg)),
+        ),
+        _GridCategory(
+          label: 'Lokasi',
+          description: 'Koordinat, zona waktu, dan elevasi masjid',
+          icon: Icons.location_on_outlined,
+          gradient: const [Color(0xFF66BB6A), _brandGreen],
+          onTap: () => _openCategory((cfg) => DisplayLokasiPage(config: cfg)),
+        ),
+        _GridCategory(
+          label: 'Salat',
+          description: 'Versi waktu Salat, ihtiyath, kalender & kiblat',
+          icon: Icons.tune_outlined,
+          gradient: const [Color(0xFF9575CD), Color(0xFF512DA8)],
+          onTap: () => _openCategory((cfg) => DisplaySalatPage(config: cfg)),
+        ),
+      ];
+
+  // ── Build ───────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _brandCream,
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Stack(
+              children: [
+                _buildHeroHeader(),
+                // Tombol back overlay — hanya muncul saat dibuka dari gear
+                if (!widget.isInitialSetup)
+                  Positioned(
+                    top: MediaQuery.of(context).padding.top + 4,
+                    left: 8,
+                    child: _buildBackButton(),
+                  ),
+              ],
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final c in _categories) ...[
+                    _CategoryListTile(category: c),
+                    const SizedBox(height: 10),
+                  ],
+                  const SizedBox(height: 8),
+                  _buildSaveButton(),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Hero header ─────────────────────────────────────────────────
+
+  Widget _buildHeroHeader() {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_brandGreenDark, _brandGreen, _brandGreenLight],
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+        child: Stack(
+          children: [
+            // Pola islami tipis
+            Positioned.fill(
+              child: Opacity(
+                opacity: 0.08,
+                child: Image.asset(
+                  'assets/images/islamic_pattern.png',
+                  repeat: ImageRepeat.repeat,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+            // Aksen lingkaran dekoratif kanan atas
+            Positioned(
+              top: -40,
+              right: -30,
+              child: Container(
+                width: 140,
+                height: 140,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _brandGold.withValues(alpha: 0.08),
+                ),
+              ),
+            ),
+            // Aksen lingkaran dekoratif kiri bawah
+            Positioned(
+              bottom: -50,
+              left: -20,
+              child: Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.04),
+                ),
+              ),
+            ),
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 4),
+                    // Toggle tanggal Masehi / Hijriah
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 600),
+                      layoutBuilder: (currentChild, previousChildren) => Stack(
+                        alignment: Alignment.centerLeft,
+                        children: [
+                          ...previousChildren,
+                          if (currentChild != null) currentChild,
+                        ],
+                      ),
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.3),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: Text(
+                        _showMasehi
+                            ? _tanggalMasehi
+                            : (_tanggalHijriah.isEmpty
+                                ? _tanggalMasehi
+                                : _tanggalHijriah),
+                        key: ValueKey(_showMasehi),
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 12,
+                          color: Colors.white.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    // Logo + nama + tagline + lokasi
+                    Center(
+                      child: Column(
+                        children: [
+                          _AppLogo(),
+                          const SizedBox(height: 14),
+                          RichText(
+                            text: const TextSpan(
+                              style: TextStyle(height: 1.0),
+                              children: [
+                                TextSpan(
+                                  text: 'el-',
+                                  style: TextStyle(
+                                    fontFamily: 'ElMessiri',
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w800,
+                                    color: _brandGold,
+                                    letterSpacing: 1,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: 'Zaman',
+                                  style: TextStyle(
+                                    fontFamily: 'ElMessiri',
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    letterSpacing: 1,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Smart and Modern Islamic Timekeeping',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 11.5,
+                              fontStyle: FontStyle.italic,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white.withValues(alpha: 0.85),
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          _buildLocationRow(),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Baris lokasi & koordinat ────────────────────────────────────
+
+  Widget _buildLocationRow() {
+    final loc = context.watch<LocationProvider>();
+    final mf = MathFunction();
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.location_on, color: Colors.redAccent, size: 16),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                loc.locationName,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Text(
+            '${mf.dddms2(loc.latitude, optResult: "LULS", sdp: 2)} | '
+            '${mf.dddms2(loc.longitude, optResult: "BBBT", sdp: 2)} | '
+            '${loc.elevation.toStringAsFixed(0)} Mdpl',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 11,
+              color: Colors.white.withValues(alpha: 0.6),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── Tombol back overlay (pojok kiri atas, hanya saat dari gear) ──
+
+  Widget _buildBackButton() {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.25),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () => Navigator.pop(context),
+        child: const Padding(
+          padding: EdgeInsets.all(6),
+          child: Icon(Icons.arrow_back, color: Colors.white, size: 20),
+        ),
+      ),
+    );
+  }
+
+  // ── Tombol SIMPAN di bawah daftar ──────────────────────────────
+
+  Widget _buildSaveButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: ElevatedButton(
+        onPressed: _saving ? null : _save,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: _brandGold,
+          foregroundColor: _brandGreenDark,
+          elevation: 0,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        child: _saving
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2.4, color: _brandGreenDark),
+              )
+            : const Text(
+                'SIMPAN',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  letterSpacing: 0.5,
+                ),
+              ),
+      ),
+    );
+  }
+} // end _DisplaySettingsGridPageState
+
+// ═══════════════════════════════════════════════════════════════════
+// LOGO
+// ═══════════════════════════════════════════════════════════════════
+
+class _AppLogo extends StatelessWidget {
+  const _AppLogo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 70,
+      height: 70,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.18),
+              blurRadius: 18,
+              spreadRadius: 1),
+        ],
+        border: Border.all(color: _brandGold.withValues(alpha: 0.6), width: 2),
+      ),
+      child: Image.asset(
+        'assets/images/el_zaman_logo.png',
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) =>
+            const Icon(Icons.mosque_rounded, color: _brandGreen, size: 40),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// MODEL KATEGORI
+// ═══════════════════════════════════════════════════════════════════
+
+class _GridCategory {
+  final String label;
+  final String description;
+  final IconData icon;
+  final List<Color> gradient;
+  final VoidCallback onTap;
+
+  _GridCategory({
+    required this.label,
+    required this.description,
+    required this.icon,
+    required this.gradient,
+    required this.onTap,
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// LIST TILE KATEGORI
+// ═══════════════════════════════════════════════════════════════════
+
+class _CategoryListTile extends StatelessWidget {
+  final _GridCategory category;
+  const _CategoryListTile({required this.category});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: category.onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.black.withValues(alpha: 0.04)),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 8,
+                offset: const Offset(0, 2)),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: category.gradient,
+                ),
+              ),
+              child: Icon(category.icon, color: Colors.white, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    category.label,
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: _brandGreen.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    category.description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 11,
+                      color: Colors.grey.shade500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_right_rounded,
+                color: Colors.grey.shade400, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+}
