@@ -66,7 +66,8 @@ class NotificationService {
       // 2. Init timezone
       tz_data.initializeTimeZones();
       try {
-        final timeZoneName = await FlutterTimezone.getLocalTimezone();
+        final timeZoneName =
+            (await FlutterTimezone.getLocalTimezone()).identifier;
         tz.setLocalLocation(tz.getLocation(timeZoneName));
         debugPrint('🌍 [NOTIF] Timezone set: $timeZoneName');
       } catch (e) {
