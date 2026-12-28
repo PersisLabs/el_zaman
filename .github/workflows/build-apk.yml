@@ -55,6 +55,17 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # Runner ubuntu-latest punya RAM 16 GB. Heap 8 GB di android/gradle.properties
+      # (juga diwarisi Kotlin daemon) bisa membuat runner kehabisan memori.
+      # ~/.gradle/gradle.properties lebih diutamakan, jadi setelan lokal tidak berubah.
+      - name: Limit Gradle memory for CI
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError
+          kotlin.daemon.jvmargs=-Xmx2g
+          EOF
+
       - name: Build APK
         run: flutter build apk --release
 
