@@ -48,6 +48,11 @@ maupun portrait.
 - **Jam & kalender** Masehi dan Hijriah, dengan hitung mundur menjelang waktu salat berikutnya.
 - **Azan & iqamah**: layar penuh saat azan, hitung mundur iqamah yang bisa diatur per waktu
   salat, hitung mundur khutbah Jumat, serta notifikasi dan suara azan.
+- **Suara azan dari TV**: azan berkumandang otomatis dari speaker TV saat masuk waktu salat,
+  bisa dipilih per waktu, diatur volumenya, dan diganti dengan rekaman azan sendiri
+  (termasuk azan Subuh terpisah), plus bunyi tanda saat hitung mundur iqamah selesai.
+- **Atur dari HP**: semua pengaturan layar bisa diubah dari browser HP/laptop di Wi-Fi yang
+  sama, termasuk mengunggah gambar slide dan foto latar dari galeri HP, tanpa remote TV.
 - **Panel info astronomi** yang tampil bergantian: bayangan kiblat, Rashdul Qiblat, posisi
   Matahari & Bulan, info gerhana, dan hitung mundur hari besar Islam.
 - **Panel konten media**: kata mutiara, hadits/ayat Al-Qur'an, video (YouTube atau URL),
@@ -138,6 +143,20 @@ secara manual. Peta Google Maps disembunyikan di TV karena tidak bisa dioperasik
 **Margin layar:** TV lama memotong tepi gambar (overscan). Di **Tampilan → Margin Layar TV**
 pilih *Tanpa*, *Kecil (2,5%)* (bawaan), atau *Standar (5%)* sampai jam dan tepi jadwal
 terlihat utuh.
+
+**Atur dari HP:** mengetik dengan remote itu repot, jadi TV menjalankan panel pengaturan
+kecil di jaringan lokal (port 8080). Buka **Pengaturan → Atur dari HP** di TV, sambungkan HP
+ke Wi-Fi yang sama, lalu pindai kode QR atau buka alamat yang tertera (mis.
+`http://192.168.1.20:8080`) dan masukkan PIN 6 digit. Perubahan langsung tampil di layar
+tanpa restart. Akses dilindungi PIN; setelah 5 kali PIN salah, perangkat tersebut dikunci
+5 menit. Tekan **Buat PIN baru** bila PIN sempat tersebar. Panel tidak bisa diakses dari
+internet, hanya dari jaringan lokal. Fitur ini aktif otomatis di Android TV dan bisa
+dinyalakan manual di HP/tablet.
+
+**Suara azan:** atur di **Konten → Suara Azan** (atau dari HP). Azan diputar saat masuk
+waktu salat wajib selama aplikasi terbuka; tekan **OK** atau **Back** di remote untuk
+menghentikannya. Pastikan volume TV tidak dibisukan. Selama suara azan dari layar aktif,
+notifikasi azan dibuat senyap supaya suaranya tidak dobel.
 
 **Pemasangan pertama** (dengan `adb` lewat jaringan; aktifkan *Developer options* →
 *USB/Network debugging* di TV):
