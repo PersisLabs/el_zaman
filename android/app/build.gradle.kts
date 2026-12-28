@@ -61,6 +61,11 @@ android {
 
     buildTypes {
         release {
+            // Aturan tambahan untuk R8 (Gson di flutter_local_notifications).
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig = if (hasReleaseKey) {
                 signingConfigs.getByName("release")
             } else {

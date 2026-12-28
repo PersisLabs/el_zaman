@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Resource yang dirujuk lewat NAMA (string) dari Dart, bukan lewat R.*, jadi
+  tidak terlihat oleh resource shrinker dan ikut terbuang di build release:
+  - raw/adzan       : suara notifikasi azan (RawResourceAndroidNotificationSound)
+  - mipmap/ic_launcher, drawable/* : ikon notifikasi
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/adzan,@mipmap/ic_launcher,@drawable/*" />
