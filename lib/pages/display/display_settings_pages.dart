@@ -29,6 +29,7 @@ import '../home_page/tabs/edit_field_page.dart';
 import '../home_page/tabs/dms_picker_page.dart';
 import 'models/display_config.dart';
 import 'display_settings_shared.dart';
+import 'services/azan_audio_service.dart';
 import 'widgets/ornaments.dart';
 import '../../utils/device_profile.dart';
 
@@ -512,6 +513,27 @@ class _DisplayKontenPageState extends State<DisplayKontenPage>
           ),
 
           const SizedBox(height: 20),
+          sectionTitle('Suara Azan', Icons.campaign_outlined),
+          const SizedBox(height: 4),
+          switchTile(
+              'Putar Suara Azan',
+              'Azan berkumandang dari speaker TV/perangkat ini saat masuk '
+                  'waktu salat (aplikasi harus sedang terbuka)',
+              Icons.campaign_outlined,
+              _cfg.azanSuaraAktif,
+              (v) => setState(() => _cfg = _cfg.copyWith(azanSuaraAktif: v))),
+          if (_cfg.azanSuaraAktif) ...[
+            const SizedBox(height: 8),
+            _buildSuaraAzan(),
+          ],
+          switchTile(
+              'Bunyi Tanda Iqamah',
+              'Bunyi singkat saat hitung mundur iqamah / salat Jumat selesai',
+              Icons.notifications_active_outlined,
+              _cfg.iqamahBeepAktif,
+              (v) => setState(() => _cfg = _cfg.copyWith(iqamahBeepAktif: v))),
+
+          const SizedBox(height: 20),
           sectionTitle('Jendela Waktu Azan', Icons.volume_up_outlined),
           const SizedBox(height: 4),
           infoBox(
@@ -691,6 +713,136 @@ class _DisplayKontenPageState extends State<DisplayKontenPage>
               ),
             ),
           ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSuaraAzan() {
+    const waktuList = ['Subuh', 'Zuhur', 'Asar', 'Magrib', 'Isya'];
+    final audio = AzanAudioService.instance;
+    final vol = _cfg.azanVolume;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Waktu yang diazankan',
+              style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.black87)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: waktuList.map((w) {
+              final on = _cfg.azanSuaraWaktu[w] ?? true;
+              return TvTappable(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => setState(() => _cfg = _cfg.copyWith(
+                    azanSuaraWaktu: {..._cfg.azanSuaraWaktu, w: !on})),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: on ? green : Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(20),
+                    border:
+                        Border.all(color: on ? green : Colors.grey.shade300),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(on ? Icons.check : Icons.volume_off_outlined,
+                        size: 14,
+                        color: on ? Colors.white : Colors.grey.shade500),
+                    const SizedBox(width: 6),
+                    Text(w,
+                        style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 12,
+                            color: on ? Colors.white : Colors.black54)),
+                  ]),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            const Expanded(
+              child: Text('Volume',
+                  style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.black87)),
+            ),
+            StepperBtn(
+              icon: Icons.remove,
+              onTap: () {
+                if (vol <= 10) return;
+                setState(() => _cfg = _cfg.copyWith(azanVolume: vol - 10));
+              },
+            ),
+            Container(
+              width: 56,
+              alignment: Alignment.center,
+              child: Text('$vol%',
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: green,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  )),
+            ),
+            StepperBtn(
+              icon: Icons.add,
+              onTap: () {
+                if (vol >= 100) return;
+                setState(() => _cfg = _cfg.copyWith(azanVolume: vol + 10));
+              },
+            ),
+          ]),
+          const SizedBox(height: 12),
+          ValueListenableBuilder<String?>(
+            valueListenable: audio.sedangDiputar,
+            builder: (context, label, _) {
+              final diputar = label != null;
+              return SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => diputar
+                      ? audio.stop()
+                      : audio.playAzan(label: 'Tes azan', volume: vol),
+                  icon: Icon(diputar
+                      ? Icons.stop_circle_outlined
+                      : Icons.play_circle_outline),
+                  label: Text(diputar ? 'Hentikan suara' : 'Tes suara azan',
+                      style: const TextStyle(fontFamily: 'Poppins')),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: green,
+                    side: BorderSide(color: green.withValues(alpha: 0.5)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          infoBox(
+            'Pastikan volume TV tidak dibisukan. Tekan OK pada remote '
+            '(atau ketuk penanda di layar) untuk menghentikan azan.',
+            Colors.blue,
+          ),
         ],
       ),
     );

@@ -13,6 +13,10 @@ Future<void> schedulePrayerNotifications({
   required List<Map<String, dynamic>> waktuSalat,
   required NotificationService notifService,
   required bool notifikasiEnabled,
+
+  /// false → waktu azan dijadwalkan sebagai notifikasi senyap (dipakai
+  /// bila suara azan sudah diputar langsung oleh layar display).
+  bool adzanBersuara = true,
 }) async {
   if (waktuSalat.isEmpty || !notifikasiEnabled) return;
 
@@ -39,7 +43,8 @@ Future<void> schedulePrayerNotifications({
 
       final id = PrayerNotificationConstants.prayerIds[nama] ?? 99;
 
-      if (PrayerNotificationConstants.adzanPrayers.contains(nama)) {
+      if (adzanBersuara &&
+          PrayerNotificationConstants.adzanPrayers.contains(nama)) {
         futures.add(notifService.scheduleAdzan(
           id: id,
           namaWaktu: nama,
