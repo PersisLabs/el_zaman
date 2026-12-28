@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
@@ -181,74 +182,121 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
   Widget _buildTeksSlide(ContentSlideItem item) {
     final shadow = _readableTextShadow();
     final teks = item.teks ?? '';
+    final sumber = (item.sumber ?? '').trim();
     // Teks beraksara Arab (ayat/hadis) ditampilkan RTL & lebih besar.
     final isArab = RegExp(r'[\u0600-\u06FF]').hasMatch(teks);
+    final dir = isArab ? TextDirection.rtl : TextDirection.ltr;
+    final baseSize = isArab ? 30.0 : 24.0;
+    final lineHeight = isArab ? 1.9 : 1.55;
+    final textColor = widget.foregroundColor == Colors.white
+        ? Iluminasi.ivory
+        : widget.foregroundColor;
+    final textScaler = MediaQuery.textScalerOf(context);
+    const padH = 32.0, padV = 22.0;
 
     // Kutipan dibingkai seperti halaman mushaf: bintang segi delapan di
     // atas, garis emas, teks serif, lalu sumber di bawah garis.
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: IlluminatedFrame(
-          color: Iluminasi.gold,
-          radius: 4,
-          fill: Colors.black.withValues(alpha: 0.35),
-          padding: const EdgeInsets.fromLTRB(32, 22, 32, 22),
-          child: SingleChildScrollView(
-            physics: const ClampingScrollPhysics(),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 200,
-                  child: GoldRule(
-                    starSize: 12,
-                    color: widget.accentColor.withValues(alpha: 0.9),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  teks,
-                  textAlign: TextAlign.center,
-                  textDirection: isArab ? TextDirection.rtl : TextDirection.ltr,
-                  style: TextStyle(
-                    fontFamily: Iluminasi.serif,
-                    fontSize: isArab ? 30 : 24,
-                    color: widget.foregroundColor == Colors.white
-                        ? Iluminasi.ivory
-                        : widget.foregroundColor,
-                    height: isArab ? 1.9 : 1.55,
-                    shadows: shadow,
-                  ),
-                ),
-                if ((item.sumber ?? '').trim().isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: 120,
-                    child: GoldRule(
-                      star: false,
-                      color: widget.accentColor.withValues(alpha: 0.6),
+    return LayoutBuilder(builder: (context, outer) {
+      final maxW = math.min(outer.maxWidth, 680.0) - padH * 2;
+      final maxH = outer.maxHeight - padV * 2;
+
+      // Ukuran font dicari agar kutipan muat utuh di panel: teks dibungkus
+      // ke lebih banyak baris dengan font yang tetap terbaca, bukan dipotong
+      // atau diperkecil seluruhnya. Ornamen ikut diskalakan.
+      double tinggiUntuk(double f) {
+        final s = f / baseSize;
+        final tp = TextPainter(
+          text: TextSpan(
+            text: teks,
+            style: TextStyle(
+                fontFamily: Iluminasi.serif, fontSize: f, height: lineHeight),
+          ),
+          textAlign: TextAlign.center,
+          textDirection: dir,
+          textScaler: textScaler,
+        )..layout(maxWidth: math.max(1, maxW));
+        final ornamen =
+            (12 + 16 + (sumber.isNotEmpty ? 16 + 1 + 8 + 17 * 1.4 : 0)) * s;
+        final h = tp.height + ornamen;
+        tp.dispose();
+        return h;
+      }
+
+      var f = baseSize;
+      if (maxW > 0 && maxH > 0) {
+        while (f > 12 && tinggiUntuk(f) > maxH) {
+          f -= 1;
+        }
+      }
+      final s = f / baseSize;
+
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: IlluminatedFrame(
+            color: Iluminasi.gold,
+            radius: 4,
+            fill: Colors.black.withValues(alpha: 0.35),
+            padding: const EdgeInsets.fromLTRB(padH, padV, padH, padV),
+            // Pengaman terakhir: bila tetap tidak muat (panel sangat kecil),
+            // perkecil sisanya alih-alih memotong teks.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+                width: math.max(1, maxW),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 200 * s,
+                      child: GoldRule(
+                        starSize: 12 * s,
+                        color: widget.accentColor.withValues(alpha: 0.9),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    item.sumber!.trim(),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: Iluminasi.serif,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: widget.accentColor,
-                      shadows: shadow,
+                    SizedBox(height: 16 * s),
+                    Text(
+                      teks,
+                      textAlign: TextAlign.center,
+                      textDirection: dir,
+                      style: TextStyle(
+                        fontFamily: Iluminasi.serif,
+                        fontSize: f,
+                        color: textColor,
+                        height: lineHeight,
+                        shadows: shadow,
+                      ),
                     ),
-                  ),
-                ],
-              ],
+                    if (sumber.isNotEmpty) ...[
+                      SizedBox(height: 16 * s),
+                      SizedBox(
+                        width: 120 * s,
+                        child: GoldRule(
+                          star: false,
+                          color: widget.accentColor.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      SizedBox(height: 8 * s),
+                      Text(
+                        sumber,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: Iluminasi.serif,
+                          fontSize: 17 * s,
+                          fontWeight: FontWeight.w700,
+                          color: widget.accentColor,
+                          shadows: shadow,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   // ── Slide: Video ──────────────────────────────────────────────

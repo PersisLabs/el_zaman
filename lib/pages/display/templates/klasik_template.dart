@@ -68,11 +68,16 @@ class KlasikTemplate extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: ContentSlidePanel(
-                key: ValueKey('content_$infoPanelKey'),
-                config: config,
-                foregroundColor: Colors.white,
-                accentColor: th.activeColor,
+              // Jarak bawah: ruang untuk badge "Menjelang ..." yang duduk
+              // di atas bar salat, agar tidak menutupi bingkai konten.
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 30),
+                child: ContentSlidePanel(
+                  key: ValueKey('content_$infoPanelKey'),
+                  config: config,
+                  foregroundColor: Colors.white,
+                  accentColor: th.activeColor,
+                ),
               ),
             ),
           ],

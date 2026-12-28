@@ -634,11 +634,15 @@ class _DisplayPageState extends State<DisplayPage> {
             ),
             Expanded(
               flex: 2,
-              child: ContentSlidePanel(
-                key: ValueKey('content_portrait_$_infoPanelKey'),
-                config: cfg,
-                foregroundColor: Colors.white,
-                accentColor: th.activeColor,
+              // Ruang untuk badge "Menjelang ..." di atas bar salat.
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: ContentSlidePanel(
+                  key: ValueKey('content_portrait_$_infoPanelKey'),
+                  config: cfg,
+                  foregroundColor: Colors.white,
+                  accentColor: th.activeColor,
+                ),
               ),
             ),
           ],

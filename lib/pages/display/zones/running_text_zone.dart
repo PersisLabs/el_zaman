@@ -17,6 +17,10 @@ class _RunningTextZoneState extends State<RunningTextZone> {
   Timer? _timer;
   double _offset = 0;
 
+  /// Lebar satu perulangan (teks + jarak), diisi saat build. Dipakai agar
+  /// gulir berulang mulus tanpa lompatan.
+  double _unit = 0;
+
   double get _speed => switch (widget.config.runningTextSpeed) {
         RunningTextSpeed.lambat => 0.5,
         RunningTextSpeed.normal => 1.2,
@@ -53,7 +57,11 @@ class _RunningTextZoneState extends State<RunningTextZone> {
       _offset += _speed;
       final max = _ctrl.position.maxScrollExtent;
       if (max <= 0) return;
-      if (_offset >= max) _offset = 0;
+      if (_unit > 0 && _offset >= _unit) {
+        _offset -= _unit; // tampilan identik → sambungan tak terlihat
+      } else if (_offset >= max) {
+        _offset = 0;
+      }
       _ctrl.jumpTo(_offset);
     });
   }
@@ -71,8 +79,17 @@ class _RunningTextZoneState extends State<RunningTextZone> {
     final text = _fullText;
     final bgCol = widget.config.runningTextBgColor;
     final txCol = widget.config.runningTextColor;
+    final style = TextStyle(
+      fontFamily: Iluminasi.serif,
+      fontSize: 18,
+      height: 1.3,
+      color: txCol,
+    );
+    const gap = 80.0;
 
     return Container(
+      // Selalu selebar layar, berapa pun panjang teksnya.
+      width: double.infinity,
       height: 38,
       decoration: BoxDecoration(
         color: bgCol,
@@ -81,27 +98,35 @@ class _RunningTextZoneState extends State<RunningTextZone> {
               color: Iluminasi.gold.withValues(alpha: 0.6), width: 1),
         ),
       ),
-      child: SingleChildScrollView(
-        controller: _ctrl,
-        scrollDirection: Axis.horizontal,
-        physics: const NeverScrollableScrollPhysics(),
-        child: Row(children: [
-          const SizedBox(width: 20),
-          // Repeat text 3x supaya seamless
-          for (int i = 0; i < 3; i++) ...[
-            Text(
-              text,
-              style: TextStyle(
-                fontFamily: Iluminasi.serif,
-                fontSize: 18,
-                height: 1.3,
-                color: txCol,
-              ),
-            ),
-            const SizedBox(width: 80),
-          ],
-        ]),
-      ),
+      child: LayoutBuilder(builder: (context, c) {
+        // Ulangi teks sampai minimal 2x lebar layar, supaya selalu ada
+        // jarak untuk digulir (layar TV lebar + teks pendek sebelumnya
+        // membuat teks diam) dan perulangannya tampak menyambung.
+        final tp = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        final unit = tp.width + gap;
+        tp.dispose();
+        _unit = unit;
+        final repeat =
+            unit <= 0 ? 3 : ((c.maxWidth * 2) / unit).ceil().clamp(3, 200);
+
+        return SingleChildScrollView(
+          controller: _ctrl,
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          child: Row(children: [
+            const SizedBox(width: 20),
+            for (int i = 0; i < repeat; i++) ...[
+              Text(text, style: style, maxLines: 1, softWrap: false),
+              const SizedBox(width: gap),
+            ],
+          ]),
+        );
+      }),
     );
   }
 }
