@@ -402,6 +402,13 @@ class _DisplayPageState extends State<DisplayPage> {
       autofocus: true,
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        // Fokus keyboard bisa tetap tertinggal di halaman ini walau
+        // pengaturan sudah terbuka di atasnya — abaikan tombol bila
+        // display bukan halaman teratas (mencegah pengaturan terbuka
+        // berlapis saat OK ditekan berulang).
+        if (!(ModalRoute.of(context)?.isCurrent ?? true)) {
+          return KeyEventResult.ignored;
+        }
         // Saat azan/tanda diputar, OK / Back / tombol media menghentikan
         // suara (bukan membuka pengaturan).
         if (_audio.isPlaying &&
@@ -511,17 +518,24 @@ class _DisplayPageState extends State<DisplayPage> {
       valueListenable: _audio.sedangDiputar,
       builder: (context, label, _) {
         if (label == null) return const SizedBox.shrink();
-        return Align(
-          alignment: const Alignment(0, 0.86),
+        // Menutupi pita teks berjalan di dasar layar — selama azan,
+        // pengumuman berjalan tidak penting, sedangkan jadwal tetap
+        // terlihat.
+        return Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
           child: GestureDetector(
             onTap: _audio.stop,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+              height: 38,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(30),
-                border: Border.all(
-                    color: Iluminasi.gold.withValues(alpha: 0.7), width: 1),
+                color: const Color(0xF20D0C0A),
+                border: Border(
+                    top: BorderSide(
+                        color: Iluminasi.gold.withValues(alpha: 0.8),
+                        width: 1)),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.volume_up_rounded,
