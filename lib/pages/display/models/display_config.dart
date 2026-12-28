@@ -337,6 +337,32 @@ class DisplayConfig {
   /// untuk azan berkumandang dulu sebelum countdown muncul.
   final int azanDelayMenit;
 
+  // ── Suara azan dari layar display (TV) ────────────────────────
+  /// Putar suara azan otomatis saat masuk waktu salat wajib.
+  final bool azanSuaraAktif;
+
+  /// Volume suara azan & tanda iqamah, 0–100 (persen).
+  final int azanVolume;
+
+  /// Waktu salat mana saja yang diazankan. Key: 'Subuh', 'Zuhur',
+  /// 'Asar', 'Magrib', 'Isya'. Key yang tidak ada dianggap aktif.
+  final Map<String, bool> azanSuaraWaktu;
+
+  /// Bunyi tanda singkat saat hitung mundur iqamah / Jumat selesai.
+  final bool iqamahBeepAktif;
+
+  static const Map<String, bool> defaultAzanSuaraWaktu = {
+    'Subuh': true,
+    'Zuhur': true,
+    'Asar': true,
+    'Magrib': true,
+    'Isya': true,
+  };
+
+  /// true bila waktu [nama] perlu diazankan dengan suara.
+  bool azanBersuaraUntuk(String nama) =>
+      azanSuaraAktif && (azanSuaraWaktu[nama] ?? true);
+
   static const Map<String, int> defaultIqamahMenit = {
     'Subuh': 10,
     'Zuhur': 5,
@@ -374,6 +400,10 @@ class DisplayConfig {
     this.jumatCountdownAktif = true,
     this.jumatCountdownMenit = 30,
     this.azanDelayMenit = 5,
+    this.azanSuaraAktif = true,
+    this.azanVolume = 100,
+    this.azanSuaraWaktu = defaultAzanSuaraWaktu,
+    this.iqamahBeepAktif = true,
   });
 
   DisplayConfig copyWith({
@@ -405,6 +435,10 @@ class DisplayConfig {
     bool? jumatCountdownAktif,
     int? jumatCountdownMenit,
     int? azanDelayMenit,
+    bool? azanSuaraAktif,
+    int? azanVolume,
+    Map<String, bool>? azanSuaraWaktu,
+    bool? iqamahBeepAktif,
   }) =>
       DisplayConfig(
         namaMasjid: namaMasjid ?? this.namaMasjid,
@@ -436,6 +470,10 @@ class DisplayConfig {
         jumatCountdownAktif: jumatCountdownAktif ?? this.jumatCountdownAktif,
         jumatCountdownMenit: jumatCountdownMenit ?? this.jumatCountdownMenit,
         azanDelayMenit: azanDelayMenit ?? this.azanDelayMenit,
+        azanSuaraAktif: azanSuaraAktif ?? this.azanSuaraAktif,
+        azanVolume: azanVolume ?? this.azanVolume,
+        azanSuaraWaktu: azanSuaraWaktu ?? this.azanSuaraWaktu,
+        iqamahBeepAktif: iqamahBeepAktif ?? this.iqamahBeepAktif,
       );
 
   Map<String, dynamic> toJson() => {
@@ -467,6 +505,10 @@ class DisplayConfig {
         'jumatCountdownAktif': jumatCountdownAktif,
         'jumatCountdownMenit': jumatCountdownMenit,
         'azanDelayMenit': azanDelayMenit,
+        'azanSuaraAktif': azanSuaraAktif,
+        'azanVolume': azanVolume,
+        'azanSuaraWaktu': azanSuaraWaktu,
+        'iqamahBeepAktif': iqamahBeepAktif,
       };
 
   factory DisplayConfig.fromJson(Map<String, dynamic> j) => DisplayConfig(
@@ -510,6 +552,14 @@ class DisplayConfig {
         jumatCountdownAktif: j['jumatCountdownAktif'] as bool? ?? true,
         jumatCountdownMenit: j['jumatCountdownMenit'] as int? ?? 30,
         azanDelayMenit: j['azanDelayMenit'] as int? ?? 5,
+        azanSuaraAktif: j['azanSuaraAktif'] as bool? ?? true,
+        azanVolume: ((j['azanVolume'] as num?)?.round() ?? 100).clamp(0, 100),
+        azanSuaraWaktu: {
+          ...defaultAzanSuaraWaktu,
+          ...?(j['azanSuaraWaktu'] as Map<String, dynamic>?)
+              ?.map((k, v) => MapEntry(k, v == true)),
+        },
+        iqamahBeepAktif: j['iqamahBeepAktif'] as bool? ?? true,
       );
 
   String toJsonString() => jsonEncode(toJson());

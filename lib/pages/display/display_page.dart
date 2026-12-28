@@ -27,6 +27,7 @@ import '../../utils/device_profile.dart';
 
 import 'display_settings_grid.dart';
 import 'models/display_config.dart';
+import 'services/azan_audio_service.dart';
 import 'services/display_prefs.dart';
 import 'widgets/display_background_layer.dart';
 import 'widgets/ornaments.dart';
@@ -148,6 +149,28 @@ class _DisplayPageState extends State<DisplayPage> {
 
   Timer? _clockTimer;
 
+  /// Azan yang sudah dibunyikan hari ini (kunci: tanggal + nama waktu),
+  /// supaya satu waktu salat hanya diazankan sekali.
+  final Set<String> _azanSudah = {};
+
+  /// Status countdown iqamah pada detik sebelumnya, untuk mendeteksi
+  /// saat hitung mundur selesai (→ bunyi tanda iqamah).
+  IqamahCountdownState? _iqamahSebelumnya;
+
+  final _audio = AzanAudioService.instance;
+
+  static final Set<LogicalKeyboardKey> _tombolHentikanSuara = {
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.gameButtonA,
+    LogicalKeyboardKey.goBack,
+    LogicalKeyboardKey.escape,
+    LogicalKeyboardKey.mediaStop,
+    LogicalKeyboardKey.mediaPlayPause,
+    LogicalKeyboardKey.mediaPause,
+  };
+
   @override
   void initState() {
     super.initState();
@@ -157,6 +180,7 @@ class _DisplayPageState extends State<DisplayPage> {
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       setState(() => _now = DateTime.now());
       _checkAndRecalc();
+      _cekSuara();
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -168,6 +192,7 @@ class _DisplayPageState extends State<DisplayPage> {
   @override
   void dispose() {
     _clockTimer?.cancel();
+    _audio.stop();
     _exitFullscreen();
     _restoreOrientation();
     super.dispose();
@@ -193,6 +218,40 @@ class _DisplayPageState extends State<DisplayPage> {
         DeviceOrientation.portraitUp,
         DeviceOrientation.portraitDown,
       ]);
+    }
+  }
+
+  // ── Suara azan & tanda iqamah ──────────────────────────────────
+
+  void _cekSuara() {
+    final cfg = _config;
+    if (_waktuSalat.isEmpty) return;
+
+    final nama = azanJatuhTempo(waktuSalat: _waktuSalat, now: _now);
+    if (nama != null) {
+      final kunci = '${_now.year}-${_now.month}-${_now.day}-$nama';
+      if (_azanSudah.add(kunci)) {
+        if (_azanSudah.length > 12) _azanSudah.remove(_azanSudah.first);
+        if (cfg.azanBersuaraUntuk(nama)) {
+          final jumat = _now.weekday == DateTime.friday && nama == 'Zuhur';
+          _audio.playAzan(
+            label: jumat ? 'Azan Jumat' : 'Azan $nama',
+            volume: cfg.azanVolume,
+          );
+        }
+      }
+    }
+
+    final iqamah =
+        computeIqamahState(waktuSalat: _waktuSalat, now: _now, config: cfg);
+    final sebelum = _iqamahSebelumnya;
+    _iqamahSebelumnya = iqamah;
+    // Hitung mundur baru saja habis (bukan karena pengaturan diubah).
+    if (sebelum != null &&
+        iqamah == null &&
+        sebelum.sisa.inSeconds <= 3 &&
+        cfg.iqamahBeepAktif) {
+      _audio.playBeep(volume: cfg.azanVolume);
     }
   }
 
@@ -264,6 +323,9 @@ class _DisplayPageState extends State<DisplayPage> {
         waktuSalat: result.waktuSalat,
         notifService: context.read<NotificationService>(),
         notifikasiEnabled: settings.notifikasiEnabled,
+        // Suara azan sudah diputar layar display → notifikasi senyap
+        // supaya tidak terdengar dobel.
+        adzanBersuara: !_config.azanSuaraAktif,
       ));
     } catch (e) {
       debugPrint('❌ Display hitung error: $e');
@@ -340,6 +402,13 @@ class _DisplayPageState extends State<DisplayPage> {
       autofocus: true,
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        // Saat azan/tanda diputar, OK / Back / tombol media menghentikan
+        // suara (bukan membuka pengaturan).
+        if (_audio.isPlaying &&
+            _tombolHentikanSuara.contains(event.logicalKey)) {
+          _audio.stop();
+          return KeyEventResult.handled;
+        }
         final keys = {
           LogicalKeyboardKey.select,
           LogicalKeyboardKey.enter,
@@ -353,77 +422,126 @@ class _DisplayPageState extends State<DisplayPage> {
         }
         return KeyEventResult.ignored;
       },
-      child: Scaffold(
-        backgroundColor: pageBgColor,
-        body: Stack(
-          children: [
-            // ── Background GLOBAL: untuk Klasik & Portrait. Sidebar & ──
-            // Jam landscape menggambar background sendiri di dalam
-            // kolom kontennya (lihat SidebarJamTemplate).
-            if (!isSidebarJamLandscape)
-              DisplayBackgroundLayer(config: cfg, pageBgColor: pageBgColor),
+      child: PopScope(
+        // Tombol Back saat azan diputar → hentikan suara, jangan keluar.
+        canPop: !_audio.isPlaying,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _audio.stop();
+        },
+        child: Scaffold(
+          backgroundColor: pageBgColor,
+          body: Stack(
+            children: [
+              // ── Background GLOBAL: untuk Klasik & Portrait. Sidebar & ──
+              // Jam landscape menggambar background sendiri di dalam
+              // kolom kontennya (lihat SidebarJamTemplate).
+              if (!isSidebarJamLandscape)
+                DisplayBackgroundLayer(config: cfg, pageBgColor: pageBgColor),
 
-            // ── Konten di dalam margin aman overscan (khusus TV). Latar ──
-            // di atas tetap memenuhi layar, jadi tepi yang terpotong TV
-            // lama hanya berisi latar, bukan jadwal/tombol.
-            Positioned.fill(
-              child: Padding(
-                padding: overscanPadding,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (azanState != null)
-                      _buildAzanFullscreen(azanState)
-                    else if (iqamah != null)
-                      _buildIqamahFullscreen(iqamah)
-                    else
-                      isLand
-                          ? _buildLandscapeRouter(cfg, loc)
-                          : _buildPortrait(cfg, th, loc),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: GestureDetector(
-                        onTap: _openSettings,
-                        child: Container(
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.15),
+              // ── Konten di dalam margin aman overscan (khusus TV). Latar ──
+              // di atas tetap memenuhi layar, jadi tepi yang terpotong TV
+              // lama hanya berisi latar, bukan jadwal/tombol.
+              Positioned.fill(
+                child: Padding(
+                  padding: overscanPadding,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (azanState != null)
+                        _buildAzanFullscreen(azanState)
+                      else if (iqamah != null)
+                        _buildIqamahFullscreen(iqamah)
+                      else
+                        isLand
+                            ? _buildLandscapeRouter(cfg, loc)
+                            : _buildPortrait(cfg, th, loc),
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: GestureDetector(
+                          onTap: _openSettings,
+                          child: Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.3),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.15),
+                              ),
+                            ),
+                            child: Icon(Icons.settings_outlined,
+                                color: Colors.white.withValues(alpha: 0.45),
+                                size: 12),
+                          ),
+                        ),
+                      ),
+                      _buildIndikatorSuara(),
+                      if (_isCalculating)
+                        Positioned(
+                          bottom: (cfg.runningTextAktif &&
+                                  iqamah == null &&
+                                  azanState == null)
+                              ? 44
+                              : 8,
+                          child: SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: DisplayThemeModeExt.gold,
                             ),
                           ),
-                          child: Icon(Icons.settings_outlined,
-                              color: Colors.white.withValues(alpha: 0.45),
-                              size: 12),
                         ),
-                      ),
-                    ),
-                    if (_isCalculating)
-                      Positioned(
-                        bottom: (cfg.runningTextAktif &&
-                                iqamah == null &&
-                                azanState == null)
-                            ? 44
-                            : 8,
-                        child: SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: DisplayThemeModeExt.gold,
-                          ),
-                        ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  /// Penanda kecil di bawah layar selama azan / tanda diputar. Ketuk
+  /// (layar sentuh) atau tekan OK (remote) untuk menghentikan.
+  Widget _buildIndikatorSuara() {
+    return ValueListenableBuilder<String?>(
+      valueListenable: _audio.sedangDiputar,
+      builder: (context, label, _) {
+        if (label == null) return const SizedBox.shrink();
+        return Align(
+          alignment: const Alignment(0, 0.86),
+          child: GestureDetector(
+            onTap: _audio.stop,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(
+                    color: Iluminasi.gold.withValues(alpha: 0.7), width: 1),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.volume_up_rounded,
+                    color: Iluminasi.goldLight, size: 18),
+                const SizedBox(width: 10),
+                Text(
+                  DeviceProfile.isTv
+                      ? '$label  ·  tekan OK untuk menghentikan'
+                      : '$label  ·  ketuk untuk menghentikan',
+                  style: const TextStyle(
+                    fontFamily: Iluminasi.sans,
+                    fontSize: 13,
+                    color: Iluminasi.ivory,
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        );
+      },
     );
   }
 
