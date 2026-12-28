@@ -232,7 +232,7 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
     final url = item.videoUrl?.trim() ?? '';
     if (url.isEmpty) return const SizedBox.shrink();
 
-    final videoId = YoutubePlayer.convertUrlToId(url);
+    final videoId = YoutubePlayerController.convertUrlToId(url);
 
     if (videoId != null) {
       // ── YouTube: pakai youtube_player_flutter ──────────────────
@@ -411,22 +411,22 @@ class _YoutubeSlideState extends State<_YoutubeSlide> {
   void initState() {
     super.initState();
     _ctrl = YoutubePlayerController(
-      initialVideoId: widget.videoId,
-      flags: const YoutubePlayerFlags(
-        autoPlay: true,
+      params: const YoutubePlayerParams(
         mute: true, // wajib mute agar autoplay bekerja di Android
         loop: true,
-        hideControls: true,
-        controlsVisibleAtStart: false,
-        disableDragSeek: true,
+        showControls: false,
+        showFullscreenButton: false,
         enableCaption: false,
       ),
-    );
+    )
+      // Satu video di-loop dengan memuatnya sebagai playlist berisi 1 item
+      // (loadPlaylist langsung memutar video).
+      ..loadPlaylist(list: [widget.videoId]);
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _ctrl.close();
     super.dispose();
   }
 
@@ -447,8 +447,11 @@ class _YoutubeSlideState extends State<_YoutubeSlide> {
               child: Center(
                 child: YoutubePlayer(
                   controller: _ctrl,
-                  showVideoProgressIndicator: false,
                   aspectRatio: 16 / 9,
+                  autoFullScreen: false,
+                  enableFullScreenOnVerticalDrag: false,
+                  // Tanpa overlay kontrol: tampilkan video saja
+                  builder: (context, player, controller) => player,
                 ),
               ),
             ),
