@@ -50,3 +50,6 @@ app.*.map.json
 # Environment variables (API keys)
 .env
 !.env.example
+
+# Kotlin build cache
+/android/.kotlin/

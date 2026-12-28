@@ -17,7 +17,7 @@ plugins {
 
 android {
     namespace = "com.dhr.elzaman.el_zaman"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
