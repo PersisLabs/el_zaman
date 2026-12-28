@@ -1,4 +1,5 @@
 import java.io.File
+import java.util.Properties
 
 // Baca API key dari file .env di root project
 val envProps: Map<String, String> = File(rootDir.parentFile, ".env").takeIf { it.exists() }
@@ -7,6 +8,15 @@ val envProps: Map<String, String> = File(rootDir.parentFile, ".env").takeIf { it
     ?.filter { it.isNotEmpty() && !it.startsWith("#") && it.contains("=") }
     ?.associate { it.substringBefore("=").trim() to it.substringAfter("=").trim() }
     ?: emptyMap()
+
+// Signing release dari android/key.properties (gitignored). Lokal: salinan
+// dari ~/.android-keystores/el_zaman/. CI: dibuat dari GitHub secrets.
+// Tanpa file ini build release jatuh ke kunci debug (hanya untuk uji coba).
+val keystoreProps = Properties().apply {
+    File(rootDir, "key.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val hasReleaseKey = keystoreProps.getProperty("storeFile")
+    ?.let { File(it).exists() } == true
 
 plugins {
     id("com.android.application")
@@ -38,11 +48,25 @@ android {
         manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = envProps["GOOGLE_MAPS_API_KEY"] ?: ""
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = File(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKey) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn("key.properties tidak ditemukan: APK release ditandatangani kunci debug.")
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

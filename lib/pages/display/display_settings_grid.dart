@@ -233,12 +233,14 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
                 children: [
                   // Satu kelompok berbingkai emas tipis, bukan lima kartu
                   // terpisah — lebih tenang dan mudah dipindai.
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
+                  // Material (bukan Container berwarna) supaya ripple &
+                  // highlight fokus remote dari InkWell terlihat.
+                  Material(
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
-                      border:
-                          Border.all(color: _brandGold.withValues(alpha: 0.35)),
+                      side:
+                          BorderSide(color: _brandGold.withValues(alpha: 0.35)),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Column(children: [
@@ -586,6 +588,7 @@ class _CategoryListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: category.onTap,
+      focusColor: _brandGold.withValues(alpha: 0.28),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(

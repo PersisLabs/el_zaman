@@ -57,7 +57,7 @@ mixin SettingsHelpersMixin<T extends StatefulWidget> on State<T> {
 
   Widget optCard(
       String label, IconData icon, bool selected, VoidCallback onTap) {
-    return GestureDetector(
+    return TvTappable(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -461,6 +461,63 @@ class ContentSlideTile extends StatelessWidget {
               onPressed: onDelete),
         ]),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// TV TAPPABLE — pengganti GestureDetector yang bisa difokuskan remote
+// ═══════════════════════════════════════════════════════════════════
+
+/// Area yang bisa diketuk (sentuh) sekaligus dipilih dengan remote D-pad
+/// (fokus + OK). Saat difokuskan lewat remote/keyboard, garis emas digambar
+/// DI ATAS child, sehingga tetap terlihat walau child berlatar solid.
+class TvTappable extends StatefulWidget {
+  final VoidCallback onTap;
+  final Widget child;
+  final BorderRadius borderRadius;
+
+  const TvTappable({
+    super.key,
+    required this.onTap,
+    required this.child,
+    this.borderRadius = const BorderRadius.all(Radius.circular(12)),
+  });
+
+  @override
+  State<TvTappable> createState() => _TvTappableState();
+}
+
+class _TvTappableState extends State<TvTappable> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return FocusableActionDetector(
+      onShowFocusHighlight: (v) => setState(() => _focused = v),
+      mouseCursor: SystemMouseCursors.click,
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          foregroundDecoration: _focused
+              ? BoxDecoration(
+                  borderRadius: widget.borderRadius,
+                  border: Border.all(color: kDisplaySettingsGold, width: 3),
+                )
+              : null,
+          child: widget.child,
+        ),
       ),
     );
   }

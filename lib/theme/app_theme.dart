@@ -21,6 +21,8 @@ class AppTheme {
 
   static ThemeData get theme {
     return ThemeData(
+      // Highlight fokus remote Android TV (D-pad) yang jelas terlihat.
+      focusColor: gold.withValues(alpha: 0.35),
       useMaterial3: true,
       fontFamily: 'Poppins',
       scaffoldBackgroundColor: darkGreen,

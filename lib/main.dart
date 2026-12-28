@@ -13,6 +13,7 @@ import 'providers/navigation_provider.dart';
 import 'services/notification_service.dart';
 import 'services/widget_background_task.dart';
 import 'pages/splash_page.dart';
+import 'utils/device_profile.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -22,10 +23,9 @@ void main() async {
 
   await dotenv.load(fileName: '.env');
 
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+  await DeviceProfile.init();
+  await SystemChrome.setPreferredOrientations(
+      DeviceProfile.defaultOrientations);
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
