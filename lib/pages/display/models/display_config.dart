@@ -351,6 +351,16 @@ class DisplayConfig {
   /// Bunyi tanda singkat saat hitung mundur iqamah / Jumat selesai.
   final bool iqamahBeepAktif;
 
+  /// Berkas audio azan kustom (diunggah dari HP). null → suara bawaan.
+  final String? azanAudioPath;
+
+  /// Berkas audio khusus azan Subuh. null → pakai [azanAudioPath].
+  final String? azanSubuhAudioPath;
+
+  /// Berkas audio yang dipakai untuk azan waktu [nama].
+  String? audioAzanUntuk(String nama) =>
+      (nama == 'Subuh' ? azanSubuhAudioPath : null) ?? azanAudioPath;
+
   static const Map<String, bool> defaultAzanSuaraWaktu = {
     'Subuh': true,
     'Zuhur': true,
@@ -404,6 +414,8 @@ class DisplayConfig {
     this.azanVolume = 100,
     this.azanSuaraWaktu = defaultAzanSuaraWaktu,
     this.iqamahBeepAktif = true,
+    this.azanAudioPath,
+    this.azanSubuhAudioPath,
   });
 
   DisplayConfig copyWith({
@@ -439,6 +451,10 @@ class DisplayConfig {
     int? azanVolume,
     Map<String, bool>? azanSuaraWaktu,
     bool? iqamahBeepAktif,
+    String? azanAudioPath,
+    String? azanSubuhAudioPath,
+    bool hapusAzanAudio = false,
+    bool hapusAzanSubuhAudio = false,
   }) =>
       DisplayConfig(
         namaMasjid: namaMasjid ?? this.namaMasjid,
@@ -474,6 +490,11 @@ class DisplayConfig {
         azanVolume: azanVolume ?? this.azanVolume,
         azanSuaraWaktu: azanSuaraWaktu ?? this.azanSuaraWaktu,
         iqamahBeepAktif: iqamahBeepAktif ?? this.iqamahBeepAktif,
+        azanAudioPath:
+            hapusAzanAudio ? null : (azanAudioPath ?? this.azanAudioPath),
+        azanSubuhAudioPath: hapusAzanSubuhAudio
+            ? null
+            : (azanSubuhAudioPath ?? this.azanSubuhAudioPath),
       );
 
   Map<String, dynamic> toJson() => {
@@ -509,6 +530,8 @@ class DisplayConfig {
         'azanVolume': azanVolume,
         'azanSuaraWaktu': azanSuaraWaktu,
         'iqamahBeepAktif': iqamahBeepAktif,
+        'azanAudioPath': azanAudioPath,
+        'azanSubuhAudioPath': azanSubuhAudioPath,
       };
 
   factory DisplayConfig.fromJson(Map<String, dynamic> j) => DisplayConfig(
@@ -560,6 +583,8 @@ class DisplayConfig {
               ?.map((k, v) => MapEntry(k, v == true)),
         },
         iqamahBeepAktif: j['iqamahBeepAktif'] as bool? ?? true,
+        azanAudioPath: j['azanAudioPath'] as String?,
+        azanSubuhAudioPath: j['azanSubuhAudioPath'] as String?,
       );
 
   String toJsonString() => jsonEncode(toJson());

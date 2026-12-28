@@ -13,6 +13,7 @@ import 'providers/navigation_provider.dart';
 import 'services/notification_service.dart';
 import 'services/widget_background_task.dart';
 import 'pages/splash_page.dart';
+import 'pages/display/services/remote_config_server.dart';
 import 'utils/device_profile.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -68,11 +69,18 @@ void main() async {
     debugPrint('[Main] Stack trace: $stack');
   }
 
+  // Lokasi dibuat di sini (bukan lazy di provider) supaya panel
+  // "Atur dari HP" bisa membaca & mengubahnya sejak awal.
+  final locationProvider = LocationProvider();
+  final remote = RemoteConfigServer.instance..attachLokasi(locationProvider);
+  // Tidak di-await: server HTTP tidak boleh menahan tampilan pertama.
+  remote.startIfEnabled();
+
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider<SettingsProvider>.value(value: settingsProvider),
-        ChangeNotifierProvider(create: (_) => LocationProvider()),
+        ChangeNotifierProvider<LocationProvider>.value(value: locationProvider),
         Provider<NotificationService>.value(value: notificationService),
         ChangeNotifierProvider(create: (_) => NavigationProvider()),
       ],

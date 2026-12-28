@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F3D24">
+<link rel="icon" href="data:,">
+<title>el-Zaman · Atur dari HP</title>
+<style>
+  @font-face { font-family: Amiri; src: url(/amiri.ttf) format("truetype"); font-display: swap; }
+  :root {
+    --hijau: #0F3D24; --hijau2: #1A5C30; --emas: #C9A54C; --emas-muda: #E8CF8A;
+    --gading: #F5EEDC; --krem: #F8F5EE; --tinta: #1F2A24; --abu: #6B716D;
+    --garis: #E4DDCB; --merah: #A33A2B;
+    --r: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--krem); color: var(--tinta);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  h1, h2, .serif { font-family: Amiri, "Times New Roman", serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--emas); outline-offset: 2px; }
+
+  /* ── Kepala ─────────────────────────────── */
+  header {
+    background: var(--hijau); color: var(--gading);
+    padding: calc(18px + env(safe-area-inset-top)) 20px 18px;
+    border-bottom: 1px solid var(--emas);
+    position: relative; overflow: hidden;
+  }
+  header::before, header::after { /* khatam: dua persegi diputar 45° */
+    content: ""; position: absolute; right: 18px; top: 50%; width: 64px; height: 64px;
+    margin-top: -32px; border: 1.5px solid rgba(201,165,76,.45);
+  }
+  header::after { transform: rotate(45deg); }
+  header h1, header p { padding-right: 96px; }
+  header h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700; }
+  header p { margin: 4px 0 0; font-size: 13px; color: rgba(245,238,220,.75); }
+  .sambung { display: inline-flex; align-items: center; gap: 6px; }
+  .sambung::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #7FD19B; }
+
+  main { max-width: 720px; margin: 0 auto; padding: 16px; }
+
+  /* ── Kartu bagian ───────────────────────── */
+  details.bagian {
+    background: #fff; border: 1px solid var(--garis); border-radius: var(--r);
+    margin-bottom: 12px; overflow: hidden;
+  }
+  details.bagian > summary {
+    list-style: none; cursor: pointer; padding: 16px 18px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  details.bagian > summary::-webkit-details-marker { display: none; }
+  summary .judul { font-family: Amiri, serif; font-size: 21px; font-weight: 700; color: var(--hijau); line-height: 1.2; }
+  summary .ket { font-size: 12.5px; color: var(--abu); }
+  summary .panah { margin-left: auto; color: var(--emas); transition: transform .2s; }
+  details[open] > summary .panah { transform: rotate(90deg); }
+  .bintang { width: 14px; height: 14px; flex: none; background: var(--emas);
+    clip-path: polygon(50% 0,61% 25%,85% 15%,75% 39%,100% 50%,75% 61%,85% 85%,61% 75%,50% 100%,39% 75%,15% 85%,25% 61%,0 50%,25% 39%,15% 15%,39% 25%); }
+  .isi { padding: 2px 18px 18px; border-top: 1px solid var(--garis); }
+
+  .sub { font-weight: 600; font-size: 14px; color: var(--hijau); margin: 18px 0 8px; }
+  .catatan { font-size: 12.5px; color: var(--abu); margin: 6px 0 0; }
+
+  /* ── Kontrol ────────────────────────────── */
+  label.f { display: block; font-size: 13px; color: var(--abu); margin: 14px 0 6px; }
+  input[type=text], input[type=url], input[type=number], textarea, select {
+    width: 100%; padding: 11px 12px; border: 1px solid var(--garis); border-radius: 10px;
+    background: #FFFDF8;
+  }
+  textarea { min-height: 76px; resize: vertical; }
+  input:focus, textarea:focus, select:focus { border-color: var(--emas); outline: none; box-shadow: 0 0 0 3px rgba(201,165,76,.25); }
+
+  .baris { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #F1ECE0; }
+  .baris:last-child { border-bottom: 0; }
+  .baris .teks { flex: 1; min-width: 0; }
+  .baris .teks b { display: block; font-weight: 600; font-size: 14.5px; }
+  .baris .teks small { color: var(--abu); font-size: 12.5px; }
+
+  .saklar { position: relative; width: 50px; height: 30px; flex: none; }
+  .saklar input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+  .saklar span { position: absolute; inset: 0; background: #D6D2C7; border-radius: 30px; transition: .2s; }
+  .saklar span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: .2s; }
+  .saklar input:checked + span { background: var(--hijau2); }
+  .saklar input:checked + span::after { transform: translateX(20px); }
+  .saklar input:focus-visible + span { outline: 3px solid var(--emas); outline-offset: 2px; }
+
+  .pilihan { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pilihan button {
+    flex: 1 1 auto; min-width: 88px; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--garis); background: #FFFDF8; cursor: pointer;
+  }
+  .pilihan button[aria-pressed=true] { background: var(--hijau); color: var(--gading); border-color: var(--hijau); }
+
+  .tema { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .tema button { text-align: left; padding: 12px; border-radius: 12px; border: 2px solid transparent; cursor: pointer; color: var(--gading); font-weight: 600; min-height: 64px; position: relative; }
+  .tema button small { display: block; font-weight: 400; color: rgba(245,238,220,.7); font-size: 11.5px; }
+  .tema button[aria-pressed=true] { border-color: var(--emas); box-shadow: 0 0 0 2px rgba(201,165,76,.35); }
+  .tema button[aria-pressed=true]::after { content: "✓"; position: absolute; right: 10px; top: 8px; color: var(--emas-muda); }
+
+  .langkah { display: flex; align-items: center; gap: 10px; }
+  .langkah button { width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--garis); background: #FFFDF8; font-size: 20px; cursor: pointer; }
+  .langkah output { min-width: 64px; text-align: center; font-weight: 700; color: var(--hijau); font-variant-numeric: tabular-nums; }
+
+  .tombol { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 16px; border-radius: 10px; border: 1px solid var(--hijau2); background: #fff; color: var(--hijau); cursor: pointer; font-weight: 600; }
+  .tombol.utama { background: var(--hijau); color: var(--gading); border-color: var(--hijau); }
+  .tombol.hapus { border-color: #E3C5BF; color: var(--merah); }
+  .tombol.kecil { padding: 7px 11px; font-size: 13px; font-weight: 500; }
+  .tombol[disabled] { opacity: .5; cursor: default; }
+  .deret { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+  /* ── Daftar item (teks berjalan, slide) ─── */
+  .item { border: 1px solid var(--garis); border-radius: 12px; padding: 12px; margin-top: 10px; background: #FFFDF8; }
+  .item.mati { opacity: .6; }
+  .item-kepala { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .item-kepala .jenis { font-size: 12px; font-weight: 600; color: var(--hijau); background: #EAF1EC; padding: 3px 8px; border-radius: 20px; }
+  .item-kepala .alat { margin-left: auto; display: flex; gap: 4px; }
+  .ikon { width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--garis); background: #fff; cursor: pointer; font-size: 15px; }
+  .ikon[disabled] { opacity: .35; }
+  .pratinjau { display: block; width: 100%; max-height: 180px; object-fit: contain; background: #F1ECE0; border-radius: 8px; margin: 6px 0; }
+  .kosong { text-align: center; color: var(--abu); padding: 18px; border: 1px dashed var(--garis); border-radius: 12px; margin-top: 10px; font-size: 13.5px; }
+  .warna { display: flex; gap: 14px; flex-wrap: wrap; }
+  .warna label { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+  .warna input { width: 46px; height: 36px; border: 1px solid var(--garis); border-radius: 8px; padding: 2px; background: #fff; }
+  .contoh-rt { margin-top: 10px; padding: 8px 12px; border-radius: 8px; font-family: Amiri, serif; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--emas); }
+
+  /* ── Bilah simpan & pesan ───────────────── */
+  .bilah {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+    background: rgba(248,245,238,.96); backdrop-filter: blur(8px);
+    border-top: 1px solid var(--garis);
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+  .bilah .dalam { max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  .bilah .status { flex: 1; font-size: 13px; color: var(--abu); }
+  .bilah .status.ubah { color: var(--hijau); font-weight: 600; }
+  .bilah .tombol { min-width: 150px; padding: 13px 18px; }
+  .pesan { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 6;
+    background: var(--hijau); color: var(--gading); padding: 11px 16px; border-radius: 12px; font-size: 14px; max-width: calc(100% - 32px);
+    box-shadow: 0 6px 20px rgba(15,61,36,.25); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .pesan.tampil { opacity: 1; }
+  .pesan.galat { background: var(--merah); }
+
+  /* ── Masuk ──────────────────────────────── */
+  .masuk { max-width: 380px; margin: 40px auto; padding: 0 20px; text-align: center; }
+  .masuk h2 { font-size: 26px; color: var(--hijau); margin: 0 0 6px; }
+  .masuk p { color: var(--abu); font-size: 14px; margin: 0 0 22px; }
+  .masuk input { text-align: center; font-size: 30px; letter-spacing: 10px; font-variant-numeric: tabular-nums; padding: 14px; }
+  .masuk .tombol { width: 100%; margin-top: 14px; padding: 14px; }
+  .masuk .galat-teks { color: var(--merah); font-size: 13.5px; min-height: 20px; margin-top: 10px; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="judul">el-Zaman</h1>
+  <p id="subjudul">Pengaturan layar masjid</p>
+</header>
+
+<!-- ── Masuk dengan PIN ── -->
+<section class="masuk" id="layarMasuk" hidden>
+  <h2>Masukkan PIN</h2>
+  <p>PIN 6 digit ada di TV, menu Pengaturan → Atur dari HP.</p>
+  <form id="formMasuk" autocomplete="off">
+    <input id="inputPin" type="text" inputmode="numeric" pattern="\d{6}" maxlength="6" aria-label="PIN 6 digit" required>
+    <button class="tombol utama" type="submit">Masuk</button>
+    <div class="galat-teks" id="galatMasuk" role="alert"></div>
+  </form>
+</section>
+
+<main id="layarUtama" hidden></main>
+
+<div class="bilah" id="bilah" hidden>
+  <div class="dalam">
+    <div class="status" id="statusSimpan" aria-live="polite">Semua perubahan sudah tersimpan</div>
+    <button class="tombol utama" id="tombolSimpan" disabled>Simpan ke TV</button>
+  </div>
+</div>
+<div class="pesan" id="pesan" role="status"></div>
+
+<script>
+"use strict";
+// ═══ Status ═══════════════════════════════════════════════════════
+let PIN = localStorage.getItem("elzaman_pin") || "";
+let cfg = null, asli = "", lok = null, isTv = false, kota = null;
+const WAKTU = ["Subuh", "Zuhur", "Asar", "Magrib", "Isya"];
+const TEMA = [
+  { n: "Dark Masjid", bg: "#0D0C0A", ket: "Hitam pekat, aksen emas" },
+  { n: "Green PERSIS", bg: "#0B2B1F", ket: "Hijau tua khas PERSIS" },
+  { n: "Navy Islamic", bg: "#0A1530", ket: "Biru malam" },
+  { n: "Purple Royal", bg: "#1C1236", ket: "Ungu tua" },
+];
+const JENIS = { 0: "Kutipan", 1: "Video", 2: "Berita PERSIS", 3: "Gambar" };
+
+// PIN dari kode QR (#pin=123456) → simpan, lalu hapus dari alamat.
+(function () {
+  const m = location.hash.match(/pin=(\d{6})/);
+  if (m) { PIN = m[1]; localStorage.setItem("elzaman_pin", PIN); history.replaceState(null, "", location.pathname); }
+})();
+
+// ═══ Utilitas ═════════════════════════════════════════════════════
+const $ = (s) => document.querySelector(s);
+function el(tag, attr, ...anak) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attr || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "class") e.className = v;
+    else if (k === "style") e.style.cssText = v;
+    else if (k === "value") e.value = v;
+    else if (k in e && typeof v !== "string") e[k] = v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const a of anak.flat(Infinity)) if (a != null && a !== false) e.append(a.nodeType ? a : String(a));
+  return e;
+}
+function uuid() {
+  const b = new Uint8Array(16); crypto.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+const keHex = (argb) => "#" + ((argb >>> 0) & 0xffffff).toString(16).padStart(6, "0");
+const dariHex = (hex) => 0xff000000 + parseInt(hex.slice(1), 16);
+
+let pesanTimer;
+function pesan(teks, galat) {
+  const p = $("#pesan"); p.textContent = teks; p.classList.toggle("galat", !!galat); p.classList.add("tampil");
+  clearTimeout(pesanTimer); pesanTimer = setTimeout(() => p.classList.remove("tampil"), galat ? 5000 : 3000);
+}
+
+async function api(method, path, body, raw) {
+  const opt = { method, headers: { "X-Pin": PIN } };
+  if (raw) { opt.body = raw; opt.headers["Content-Type"] = "application/octet-stream"; }
+  else if (body !== undefined) { opt.body = JSON.stringify(body); opt.headers["Content-Type"] = "application/json"; }
+  let r;
+  try { r = await fetch(path, opt); }
+  catch { throw new Error("TV tidak terjangkau. Pastikan HP di Wi-Fi yang sama dan aplikasi di TV terbuka."); }
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401) { tampilMasuk(data.error); throw new Error(data.error || "PIN salah"); }
+  if (!r.ok) throw new Error(data.error || `Gagal (${r.status})`);
+  return data;
+}
+
+// ═══ Masuk ════════════════════════════════════════════════════════
+function tampilMasuk(galat) {
+  $("#layarUtama").hidden = true; $("#bilah").hidden = true; $("#layarMasuk").hidden = false;
+  $("#galatMasuk").textContent = galat && PIN ? galat : "";
+  $("#inputPin").value = ""; setTimeout(() => $("#inputPin").focus(), 50);
+}
+$("#formMasuk").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pin = $("#inputPin").value.trim();
+  try {
+    const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { $("#galatMasuk").textContent = d.error || "PIN salah"; return; }
+    PIN = pin; localStorage.setItem("elzaman_pin", pin); muat();
+  } catch { $("#galatMasuk").textContent = "TV tidak terjangkau."; }
+});
+
+async function muat() {
+  if (!/^\d{6}$/.test(PIN)) return tampilMasuk();
+  try {
+    const s = await api("GET", "/api/state");
+    cfg = s.config; lok = s.lokasi; isTv = s.isTv; asli = JSON.stringify(cfg);
+    $("#layarMasuk").hidden = true; $("#layarUtama").hidden = false; $("#bilah").hidden = false;
+    render(); tandai();
+  } catch (e) { if (!$("#layarMasuk").hidden) return; pesan(e.message, true); }
+}
+
+// ═══ Simpan ═══════════════════════════════════════════════════════
+function berubah() { return cfg && JSON.stringify(cfg) !== asli; }
+function tandai() {
+  const ubah = berubah();
+  $("#tombolSimpan").disabled = !ubah;
+  const st = $("#statusSimpan");
+  st.textContent = ubah ? "Ada perubahan yang belum disimpan" : "Semua perubahan sudah tersimpan";
+  st.classList.toggle("ubah", ubah);
+  $("#judul").textContent = cfg.namaMasjid || "el-Zaman";
+}
+$("#tombolSimpan").addEventListener("click", async () => {
+  const b = $("#tombolSimpan"); b.disabled = true; b.textContent = "Menyimpan…";
+  try {
+    const r = await api("PUT", "/api/config", cfg);
+    cfg = r.config; asli = JSON.stringify(cfg); render();
+    pesan("Tersimpan. Layar TV sudah diperbarui.");
+  } catch (e) { pesan(e.message, true); }
+  b.textContent = "Simpan ke TV"; tandai();
+});
+window.addEventListener("beforeunload", (e) => { if (berubah()) { e.preventDefault(); e.returnValue = ""; } });
+
+// Ubah nilai → tandai belum tersimpan (render ulang hanya bila perlu).
+function set(k, v, renderUlang) { cfg[k] = v; tandai(); if (renderUlang) render(); }
+
+// ═══ Komponen ═════════════════════════════════════════════════════
+function bagian(id, judul, ket, isi, buka) {
+  const d = el("details", { class: "bagian", id, open: buka || terbuka.has(id) },
+    el("summary", {}, el("span", { class: "bintang", "aria-hidden": "true" }),
+      el("div", {}, el("div", { class: "judul" }, judul), el("div", { class: "ket" }, ket)),
+      el("span", { class: "panah", "aria-hidden": "true" }, "›")),
+    el("div", { class: "isi" }, isi));
+  d.addEventListener("toggle", () => d.open ? terbuka.add(id) : terbuka.delete(id));
+  return d;
+}
+const terbuka = new Set(["masjid"]);
+
+function saklar(judul, ket, nilai, ubah) {
+  const id = "s" + Math.random().toString(36).slice(2);
+  return el("div", { class: "baris" },
+    el("label", { class: "teks", for: id }, el("b", {}, judul), ket && el("small", {}, ket)),
+    el("span", { class: "saklar" },
+      el("input", { type: "checkbox", id, role: "switch", checked: !!nilai, onchange: (e) => ubah(e.target.checked) }),
+      el("span", { "aria-hidden": "true" })));
+}
+const saklarCfg = (judul, ket, k, renderUlang) => saklar(judul, ket, cfg[k], (v) => set(k, v, renderUlang));
+
+function pilihan(opsi, nilai, ubah) {
+  return el("div", { class: "pilihan", role: "group" },
+    opsi.map(([v, label]) => el("button", { type: "button", "aria-pressed": String(v === nilai),
+      onclick: (e) => { ubah(v); for (const b of e.target.parentElement.children) b.setAttribute("aria-pressed", String(b === e.target)); } }, label)));
+}
+
+function langkah(nilai, min, max, step, satuan, ubah) {
+  const out = el("output", {}, `${nilai} ${satuan}`);
+  const ganti = (d) => { nilai = Math.min(max, Math.max(min, nilai + d)); out.textContent = `${nilai} ${satuan}`; ubah(nilai); };
+  return el("div", { class: "langkah" },
+    el("button", { type: "button", "aria-label": "Kurangi", onclick: () => ganti(-step) }, "−"), out,
+    el("button", { type: "button", "aria-label": "Tambah", onclick: () => ganti(step) }, "+"));
+}
+function barisLangkah(judul, ...isi) { return el("div", { class: "baris" }, el("div", { class: "teks" }, el("b", {}, judul)), ...isi); }
+
+function input(label, nilai, ubah, attr) {
+  const tag = attr?.multi ? "textarea" : "input";
+  const e = el(tag, { type: tag === "input" ? attr?.type || "text" : null, placeholder: attr?.ph, oninput: (ev) => ubah(ev.target.value) });
+  e.value = nilai ?? "";
+  return el("label", { class: "f" }, label, e);
+}
+
+// Pratinjau gambar di TV (butuh header PIN → ambil lewat fetch).
+async function pratinjau(img, path) {
+  if (!path) return;
+  try {
+    const r = await fetch("/api/media?path=" + encodeURIComponent(path), { headers: { "X-Pin": PIN } });
+    if (r.ok) img.src = URL.createObjectURL(await r.blob());
+  } catch {}
+}
+
+// Perkecil foto sebelum dikirim (maks. 1920 px) supaya ringan di TV.
+async function kecilkanGambar(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const s = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.86));
+  } catch { return null; }
+}
+async function unggah(jenis, file) {
+  let data = file, ext = (file.name.split(".").pop() || "").toLowerCase();
+  if (jenis === "gambar") { const kecil = await kecilkanGambar(file); if (kecil) { data = kecil; ext = "jpg"; } }
+  pesan("Mengunggah…");
+  const r = await api("POST", `/api/upload?jenis=${jenis}&ext=${encodeURIComponent(ext)}`, undefined, data);
+  pesan("Berkas terkirim ke TV. Jangan lupa Simpan.");
+  return r.path;
+}
+function pilihBerkas(accept, cb) {
+  const i = el("input", { type: "file", accept, style: "display:none", onchange: async () => {
+    const f = i.files[0]; i.remove(); if (!f) return;
+    try { await cb(f); } catch (e) { pesan(e.message, true); }
+  } });
+  document.body.append(i); i.click();
+}
+
+// ═══ Render ═══════════════════════════════════════════════════════
+function render() {
+  const y = window.scrollY;
+  const m = $("#layarUtama"); m.replaceChildren(
+    bagianMasjid(), bagianTampilan(), bagianSalat(), bagianSuara(), bagianTeks(), bagianSlide(), bagianPanel());
+  window.scrollTo(0, y);
+}
+
+function bagianMasjid() {
+  const isi = [
+    input("Nama masjid", cfg.namaMasjid, (v) => set("namaMasjid", v)),
+    el("div", { class: "sub" }, "Lokasi"),
+    el("div", {}, lok ? [el("b", {}, lok.nama), el("div", { class: "catatan" },
+      `${(+lok.lat).toFixed(4)}, ${(+lok.lon).toFixed(4)} · ${Math.round(lok.elev)} mdpl · UTC${lok.tz >= 0 ? "+" : ""}${lok.tz}`)] : "Lokasi belum tersedia"),
+  ];
+  const cari = el("input", { type: "text", list: "daftarKota", placeholder: "Ketik nama kota…", "aria-label": "Cari kota" });
+  const dl = el("datalist", { id: "daftarKota" });
+  const isiKota = () => dl.replaceChildren(...kota.map((k) => el("option", { value: `${k.n} — ${k.p}` })));
+  cari.addEventListener("focus", async () => {
+    if (kota) return;
+    try { kota = await api("GET", "/api/kota"); isiKota(); } catch (e) { pesan(e.message, true); }
+  }, { once: true });
+  isi.push(el("label", { class: "f" }, "Ganti ke kota lain", cari), dl,
+    el("div", { class: "deret" }, el("button", { class: "tombol", type: "button", onclick: async () => {
+      const [n, p] = cari.value.split(" — ");
+      if (!kota || !kota.some((k) => k.n === n && k.p === p)) return pesan("Pilih kota dari daftar.", true);
+      try { const s = await api("POST", "/api/lokasi", { kota: n, provinsi: p }); lok = s.lokasi; render(); pesan(`Lokasi diganti ke ${n}. Jadwal salat diperbarui.`); }
+      catch (e) { pesan(e.message, true); }
+    } }, "Pakai kota ini")));
+
+  // Koordinat manual
+  const f = { lat: lok?.lat, lon: lok?.lon, elev: lok?.elev, tz: lok?.tz, nama: lok?.nama };
+  const num = (k, label) => input(label, f[k], (v) => (f[k] = v), { type: "number", ph: label });
+  isi.push(el("details", { style: "margin-top:16px" },
+    el("summary", { style: "cursor:pointer;color:var(--hijau);font-weight:600" }, "Isi koordinat sendiri"),
+    el("p", { class: "catatan" }, "Untuk lokasi yang tidak ada di daftar. Ambil koordinat dari Google Maps (tekan lama pada peta)."),
+    input("Nama lokasi", f.nama, (v) => (f.nama = v)), num("lat", "Lintang (−90 s/d 90)"), num("lon", "Bujur (−180 s/d 180)"),
+    num("elev", "Ketinggian (mdpl)"), num("tz", "Zona waktu (UTC, mis. 7)"),
+    el("div", { class: "deret" }, el("button", { class: "tombol", type: "button", onclick: async () => {
+      const b = { nama: f.nama, lat: parseFloat(f.lat), lon: parseFloat(f.lon), elev: parseFloat(f.elev), tz: parseFloat(f.tz) };
+      for (const k of ["elev", "tz"]) if (isNaN(b[k])) delete b[k];
+      try { const s = await api("POST", "/api/lokasi", b); lok = s.lokasi; render(); pesan("Koordinat disimpan. Jadwal salat diperbarui."); }
+      catch (e) { pesan(e.message, true); }
+    } }, "Pakai koordinat ini"))));
+  return bagian("masjid", "Masjid & Lokasi", "Nama masjid dan lokasi jadwal salat", isi);
+}
+
+function bagianTampilan() {
+  const isi = [
+    el("div", { class: "sub" }, "Template"),
+    pilihan([[0, "Klasik"], [1, "Sidebar & Jam Analog"]], cfg.layoutTemplate, (v) => set("layoutTemplate", v)),
+    el("div", { class: "sub" }, "Tema warna"),
+    el("div", { class: "tema" }, TEMA.map((t, i) => el("button", { type: "button", style: `background:${t.bg}`, "aria-pressed": String(cfg.theme === i),
+      onclick: (e) => { set("theme", i); for (const b of e.currentTarget.parentElement.children) b.setAttribute("aria-pressed", String(b === e.currentTarget)); } },
+      t.n, el("small", {}, t.ket)))),
+  ];
+  if (isTv) {
+    isi.push(el("div", { class: "sub" }, "Margin layar TV"),
+      pilihan([[0, "Tanpa"], [1, "Kecil"], [2, "Standar"]], cfg.tvOverscan, (v) => set("tvOverscan", v)),
+      el("p", { class: "catatan" }, "Naikkan bila tepi jadwal terpotong di TV."));
+  } else {
+    isi.push(el("div", { class: "sub" }, "Orientasi"),
+      pilihan([[0, "Landscape"], [1, "Portrait"]], cfg.orientation, (v) => set("orientation", v)));
+  }
+  const bgFoto = cfg.background === 1;
+  isi.push(el("div", { class: "sub" }, "Latar"),
+    pilihan([[0, "Warna tema"], [1, "Foto masjid"]], cfg.background, (v) => set("background", v, true)));
+  if (bgFoto) {
+    const img = el("img", { class: "pratinjau", alt: "Foto latar" });
+    pratinjau(img, cfg.backgroundImagePath);
+    isi.push(cfg.backgroundImagePath ? img : el("div", { class: "kosong" }, "Belum ada foto latar"),
+      el("div", { class: "deret" }, el("button", { class: "tombol", type: "button",
+        onclick: () => pilihBerkas("image/*", async (f) => set("backgroundImagePath", await unggah("gambar", f), true)) },
+        cfg.backgroundImagePath ? "Ganti foto" : "Pilih foto dari HP")));
+  }
+  isi.push(el("div", { class: "sub" }, "Lama tiap slide (kutipan & panel info)"),
+    pilihan([5, 8, 10, 15].map((d) => [d, `${d} detik`]), cfg.slideDurationSeconds, (v) => set("slideDurationSeconds", v)));
+  return bagian("tampilan", "Tampilan", "Template, tema, latar", isi);
+}
+
+function bagianSalat() {
+  const iq = cfg.iqamahCountdownMenit || {};
+  return bagian("salat", "Waktu Salat & Iqamah", "Waktu yang tampil, hitung mundur iqamah & Jumat", [
+    saklarCfg("Syuruk", "Waktu terbit matahari", "showSyuruk"),
+    saklarCfg("Duha", null, "showDuha"),
+    saklarCfg("Akhir Isya", "Nisfu lail", "showAkhirIsya"),
+    el("div", { class: "sub" }, "Jeda setelah azan"),
+    barisLangkah("Sebelum hitung mundur iqamah", langkah(cfg.azanDelayMenit, 0, 30, 1, "mnt", (v) => set("azanDelayMenit", v))),
+    el("div", { class: "sub" }, "Hitung mundur iqamah"),
+    saklarCfg("Aktifkan", null, "iqamahCountdownAktif", true),
+    cfg.iqamahCountdownAktif && WAKTU.map((w) => barisLangkah(w, langkah(iq[w] ?? 10, 1, 60, 1, "mnt", (v) => { cfg.iqamahCountdownMenit = { ...cfg.iqamahCountdownMenit, [w]: v }; tandai(); }))),
+    el("div", { class: "sub" }, "Salat Jumat"),
+    saklarCfg("Hitung mundur khutbah Jumat", "Menggantikan iqamah Zuhur di hari Jumat", "jumatCountdownAktif", true),
+    cfg.jumatCountdownAktif && barisLangkah("Lama khutbah", langkah(cfg.jumatCountdownMenit, 5, 90, 5, "mnt", (v) => set("jumatCountdownMenit", v))),
+  ]);
+}
+
+function bagianSuara() {
+  const aktif = cfg.azanSuaraAktif;
+  const isi = [saklarCfg("Putar suara azan di TV", "Saat masuk waktu salat, aplikasi di TV harus terbuka", "azanSuaraAktif", true)];
+  if (aktif) {
+    const w = cfg.azanSuaraWaktu || {};
+    isi.push(el("div", { class: "sub" }, "Waktu yang diazankan"),
+      el("div", { class: "pilihan", role: "group" }, WAKTU.map((n) => el("button", { type: "button", "aria-pressed": String(w[n] !== false),
+        onclick: (e) => { const on = cfg.azanSuaraWaktu?.[n] !== false; cfg.azanSuaraWaktu = { ...cfg.azanSuaraWaktu, [n]: !on }; e.target.setAttribute("aria-pressed", String(!on)); tandai(); } }, n))),
+      el("div", { class: "sub" }, "Volume"),
+      barisLangkah("Volume azan & tanda", langkah(cfg.azanVolume, 10, 100, 10, "%", (v) => set("azanVolume", v))),
+      el("div", { class: "sub" }, "Suara azan"),
+      berkasAudio("Azan (semua waktu)", "azanAudioPath"),
+      berkasAudio("Azan Subuh (opsional)", "azanSubuhAudioPath"),
+      el("div", { class: "deret" },
+        el("button", { class: "tombol", type: "button", onclick: async () => {
+          try { await api("POST", "/api/audio/test", { volume: cfg.azanVolume, path: cfg.azanAudioPath || null }); pesan("Azan diputar di TV."); } catch (e) { pesan(e.message, true); }
+        } }, "▶ Tes di TV"),
+        el("button", { class: "tombol", type: "button", onclick: async () => {
+          try { await api("POST", "/api/audio/stop"); pesan("Suara di TV dihentikan."); } catch (e) { pesan(e.message, true); }
+        } }, "■ Hentikan")),
+      el("p", { class: "catatan" }, "Tes memakai volume di atas walau belum disimpan. Pastikan volume TV tidak dibisukan."));
+  }
+  isi.push(saklarCfg("Bunyi tanda iqamah", "Bunyi singkat saat hitung mundur iqamah / Jumat selesai", "iqamahBeepAktif"));
+  return bagian("suara", "Suara Azan", "Azan dari speaker TV", isi);
+}
+function berkasAudio(label, k) {
+  const ada = !!cfg[k];
+  return el("div", { class: "baris" },
+    el("div", { class: "teks" }, el("b", {}, label), el("small", {}, ada ? "Berkas dari HP" : (k === "azanSubuhAudioPath" ? "Sama dengan azan semua waktu" : "Suara bawaan aplikasi"))),
+    el("button", { class: "tombol kecil", type: "button", onclick: () => pilihBerkas("audio/*", async (f) => set(k, await unggah("audio", f), true)) }, ada ? "Ganti" : "Unggah"),
+    ada && el("button", { class: "tombol kecil hapus", type: "button", onclick: () => set(k, null, true) }, "Bawaan"));
+}
+
+function bagianTeks() {
+  const items = cfg.runningTextItems || [];
+  const ubahItem = (i, patch, renderUlang) => { cfg.runningTextItems = items.map((x, j) => (j === i ? { ...x, ...patch } : x)); tandai(); if (renderUlang) render(); };
+  const contoh = el("div", { class: "contoh-rt", style: `background:${keHex(cfg.runningTextBgColor)};color:${keHex(cfg.runningTextColor)}` },
+    items.filter((x) => x.aktif).map((x) => x.teks).join("   ✦   ") || "Contoh teks berjalan");
+  return bagian("teks", "Teks Berjalan", "Pengumuman di bagian bawah layar", [
+    saklarCfg("Tampilkan teks berjalan", null, "runningTextAktif"),
+    items.length ? items.map((x, i) => el("div", { class: "item" + (x.aktif ? "" : " mati") },
+      el("div", { class: "item-kepala" }, el("span", { class: "jenis" }, `Teks ${i + 1}`),
+        el("div", { class: "alat" },
+          el("button", { class: "ikon", type: "button", title: x.aktif ? "Sembunyikan" : "Tampilkan", "aria-label": x.aktif ? "Sembunyikan" : "Tampilkan", onclick: () => ubahItem(i, { aktif: !x.aktif }, true) }, x.aktif ? "👁" : "🚫"),
+          el("button", { class: "ikon", type: "button", "aria-label": "Hapus", title: "Hapus", onclick: () => { if (confirm("Hapus teks ini?")) { cfg.runningTextItems = items.filter((_, j) => j !== i); tandai(); render(); } } }, "🗑"))),
+      el("textarea", { "aria-label": `Teks berjalan ${i + 1}`, value: x.teks, oninput: (e) => ubahItem(i, { teks: e.target.value }) })))
+      : el("div", { class: "kosong" }, "Belum ada teks berjalan"),
+    el("div", { class: "deret" }, el("button", { class: "tombol", type: "button", onclick: () => {
+      cfg.runningTextItems = [...items, { id: uuid(), teks: "", aktif: true }]; tandai(); terbuka.add("teks"); render();
+      const t = document.querySelectorAll("#teks textarea"); t[t.length - 1]?.focus();
+    } }, "+ Tambah teks")),
+    el("div", { class: "sub" }, "Kecepatan"),
+    pilihan([[0, "Lambat"], [1, "Normal"], [2, "Cepat"]], cfg.runningTextSpeed, (v) => set("runningTextSpeed", v)),
+    el("div", { class: "sub" }, "Warna"),
+    el("div", { class: "warna" },
+      el("label", {}, el("input", { type: "color", value: keHex(cfg.runningTextColor), oninput: (e) => { set("runningTextColor", dariHex(e.target.value)); contoh.style.color = e.target.value; } }), "Teks"),
+      el("label", {}, el("input", { type: "color", value: keHex(cfg.runningTextBgColor), oninput: (e) => { set("runningTextBgColor", dariHex(e.target.value)); contoh.style.background = e.target.value; } }), "Latar")),
+    contoh,
+  ]);
+}
+
+function bagianSlide() {
+  const items = cfg.contentSlideItems || [];
+  const ubah = (i, patch, renderUlang) => { cfg.contentSlideItems = items.map((x, j) => (j === i ? { ...x, ...patch } : x)); tandai(); if (renderUlang) render(); };
+  const pindah = (i, d) => { const l = [...items]; [l[i], l[i + d]] = [l[i + d], l[i]]; cfg.contentSlideItems = l; tandai(); render(); };
+  const tambah = (item) => { cfg.contentSlideItems = [...items, { id: uuid(), aktif: true, ...item }]; tandai(); terbuka.add("slide"); render(); };
+
+  const kartu = (x, i) => {
+    const isi = [];
+    if (x.type === 0) {
+      isi.push(input("Teks (ayat, hadis, kata mutiara)", x.teks, (v) => ubah(i, { teks: v }), { multi: true }),
+        input("Sumber", x.sumber, (v) => ubah(i, { sumber: v }), { ph: "mis. QS. Al-Asr: 1-3" }));
+    } else if (x.type === 1) {
+      isi.push(input("Alamat video (YouTube atau tautan video)", x.videoUrl, (v) => ubah(i, { videoUrl: v }), { type: "url", ph: "https://youtube.com/…" }),
+        input("Judul (opsional)", x.judulVideo, (v) => ubah(i, { judulVideo: v })),
+        barisLangkah("Lama tayang", langkah(Math.round((x.videoDurationSeconds || 600) / 60), 1, 180, 1, "mnt", (v) => ubah(i, { videoDurationSeconds: v * 60 }))));
+    } else if (x.type === 3) {
+      const img = el("img", { class: "pratinjau", alt: "Gambar slide" });
+      pratinjau(img, x.imagePath);
+      isi.push(x.imagePath ? img : el("div", { class: "kosong" }, "Belum ada gambar"),
+        el("button", { class: "tombol kecil", type: "button", onclick: () => pilihBerkas("image/*", async (f) => ubah(i, { imagePath: await unggah("gambar", f) }, true)) }, "Ganti gambar"),
+        barisLangkah("Lama tayang", langkah(x.imageDurationSeconds || 600, 10, 3600, 10, "dtk", (v) => ubah(i, { imageDurationSeconds: v }))));
+    } else {
+      isi.push(el("p", { class: "catatan" }, "Diambil otomatis setiap hari dari persis.or.id."));
+    }
+    return el("div", { class: "item" + (x.aktif ? "" : " mati") },
+      el("div", { class: "item-kepala" }, el("span", { class: "jenis" }, JENIS[x.type] || "Slide"),
+        el("div", { class: "alat" },
+          el("button", { class: "ikon", type: "button", "aria-label": "Naikkan", title: "Naikkan", disabled: i === 0, onclick: () => pindah(i, -1) }, "↑"),
+          el("button", { class: "ikon", type: "button", "aria-label": "Turunkan", title: "Turunkan", disabled: i === items.length - 1, onclick: () => pindah(i, 1) }, "↓"),
+          el("button", { class: "ikon", type: "button", title: x.aktif ? "Sembunyikan" : "Tampilkan", "aria-label": x.aktif ? "Sembunyikan" : "Tampilkan", onclick: () => ubah(i, { aktif: !x.aktif }, true) }, x.aktif ? "👁" : "🚫"),
+          x.type !== 2 && el("button", { class: "ikon", type: "button", "aria-label": "Hapus", title: "Hapus", onclick: () => { if (confirm("Hapus slide ini?")) { cfg.contentSlideItems = items.filter((_, j) => j !== i); tandai(); render(); } } }, "🗑"))),
+      isi);
+  };
+
+  return bagian("slide", "Konten Slide", "Kutipan, gambar, dan video yang tampil bergantian", [
+    saklarCfg("Tampilkan panel konten", null, "contentSlideAktif"),
+    saklarCfg("Berita PERSIS harian", "Otomatis dari persis.or.id (butuh internet)", "contentSlideBeritaAktif"),
+    items.length ? items.map(kartu) : el("div", { class: "kosong" }, "Belum ada konten slide"),
+    el("div", { class: "deret" },
+      el("button", { class: "tombol", type: "button", onclick: () => tambah({ type: 0, teks: "", sumber: "" }) }, "+ Kutipan"),
+      el("button", { class: "tombol", type: "button", onclick: () => pilihBerkas("image/*", async (f) => tambah({ type: 3, imagePath: await unggah("gambar", f), imageDurationSeconds: 30 })) }, "+ Gambar dari HP"),
+      el("button", { class: "tombol", type: "button", onclick: () => tambah({ type: 1, videoUrl: "", videoDurationSeconds: 600 }) }, "+ Video")),
+  ]);
+}
+
+function bagianPanel() {
+  return bagian("panel", "Panel Info Falak", "Data astronomi yang tampil bergantian", [
+    saklarCfg("Bayangan kiblat", "Jam saat bayangan benda searah kiblat", "showBayanganKiblat"),
+    saklarCfg("Rashdul kiblat", "Hari matahari tepat di atas Ka'bah", "showRashdulQiblat"),
+    saklarCfg("Posisi matahari & bulan", "Azimut, ketinggian, iluminasi", "showRealtimeSunMoon"),
+    saklarCfg("Gerhana", "Gerhana matahari & bulan terdekat", "showGerhana"),
+  ]);
+}
+
+muat();
+</script>
+</body>
+</html>

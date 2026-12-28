@@ -29,6 +29,7 @@ import 'display_settings_grid.dart';
 import 'models/display_config.dart';
 import 'services/azan_audio_service.dart';
 import 'services/display_prefs.dart';
+import 'services/remote_config_server.dart';
 import 'widgets/display_background_layer.dart';
 import 'widgets/ornaments.dart';
 import 'zones/header_zone.dart';
@@ -176,6 +177,7 @@ class _DisplayPageState extends State<DisplayPage> {
     super.initState();
     _loadConfig();
     _enterFullscreen();
+    RemoteConfigServer.instance.versiKonfigurasi.addListener(_onUbahDariHp);
 
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       setState(() => _now = DateTime.now());
@@ -193,6 +195,7 @@ class _DisplayPageState extends State<DisplayPage> {
   void dispose() {
     _clockTimer?.cancel();
     _audio.stop();
+    RemoteConfigServer.instance.versiKonfigurasi.removeListener(_onUbahDariHp);
     _exitFullscreen();
     _restoreOrientation();
     super.dispose();
@@ -203,6 +206,19 @@ class _DisplayPageState extends State<DisplayPage> {
     if (!mounted) return;
     setState(() => _config = cfg);
     _applyOrientation();
+  }
+
+  /// Pengaturan diubah dari HP → terapkan langsung tanpa restart.
+  Future<void> _onUbahDariHp() async {
+    final cfg = await DisplayPrefs.load();
+    if (!mounted) return;
+    setState(() {
+      _config = cfg;
+      _infoPanelKey++;
+    });
+    _applyOrientation();
+    _lastCalcHash = null; // lokasi bisa saja ikut berubah
+    _hitungData();
   }
 
   void _applyOrientation() {
@@ -237,6 +253,7 @@ class _DisplayPageState extends State<DisplayPage> {
           _audio.playAzan(
             label: jumat ? 'Azan Jumat' : 'Azan $nama',
             volume: cfg.azanVolume,
+            filePath: cfg.audioAzanUntuk(nama),
           );
         }
       }
