@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../models/display_config.dart';
 import '../widgets/analog_clock_widget.dart';
+import '../widgets/ornaments.dart';
 
 class SalatSidebarZone extends StatelessWidget {
   final List<Map<String, dynamic>> waktuSalat;
@@ -18,26 +19,15 @@ class SalatSidebarZone extends StatelessWidget {
     required this.width,
   });
 
-  static const _iconMap = {
-    'Subuh': Icons.wb_twilight,
-    'Syuruk': Icons.wb_sunny_outlined,
-    'Duha': Icons.wb_sunny,
-    'Zuhur': Icons.light_mode,
-    'Asar': Icons.brightness_5,
-    'Magrib': Icons.wb_twilight,
-    'Isya': Icons.nightlight_round,
-    'Akhir Isya': Icons.bedtime_outlined,
-  };
-
   // ── Palet hijau lembut untuk sidebar (khusus zona ini, TIDAK ──
   // menyentuh th.surface/th.activeColor global supaya zona lain
   // tidak ikut berubah warna). Silakan sesuaikan nilai HEX ini
   // sampai pas dengan selera Antum.
-  static const _greenTop = Color(0xFF2F6F5C); // hijau lembut terang (atas)
-  static const _greenBottom = Color(0xFF12312A); // hijau tua (bawah/shadow)
-  static const _glowGreen = Color(0xFF6FEFC0); // hijau terang utk efek glow
-  static const _textSoft = Color(0xFFE9FBF3); // putih kehijauan (teks inaktif)
-  static const _iconSoft = Color(0xFFBFEEDD); // hijau pastel (ikon inaktif)
+  static const _greenTop = Color(0xFF1E5240); // zamrud (atas)
+  static const _greenBottom = Color(0xFF0A271D); // zamrud tua (bawah)
+  static const _glowGreen = Iluminasi.gold; // garis tepi emas
+  static const _textSoft = Iluminasi.ivory; // teks inaktif
+  static const _ink = Color(0xFF1E1709); // tinta di atas emas
 
   DateTime? _parseJam(String jam) {
     try {
@@ -172,14 +162,19 @@ class SalatSidebarZone extends StatelessWidget {
                             child: Container(
                               width: maxWidth,
                               decoration: BoxDecoration(
-                                color: aktif
-                                    ? DisplayThemeModeExt.gold
-                                    : Colors.transparent,
+                                gradient: aktif
+                                    ? const LinearGradient(
+                                        colors: [
+                                          Iluminasi.goldLight,
+                                          Iluminasi.gold,
+                                        ],
+                                      )
+                                    : null,
                                 // Garis pembatas tipis antar-baris —
                                 // menambah kesan "terukir"/3D lembut.
                                 border: Border(
                                   bottom: BorderSide(
-                                    color: Colors.black
+                                    color: Iluminasi.gold
                                         .withValues(alpha: aktif ? 0.0 : 0.18),
                                     width: 1,
                                   ),
@@ -202,46 +197,56 @@ class SalatSidebarZone extends StatelessWidget {
                                         CrossAxisAlignment.center,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      // ── Warna ikon: gold->hitam saat ──
-                                      // aktif (kontras di atas gold),
-                                      // hijau pastel lembut saat tidak
-                                      // aktif (menyatu dengan gradient).
-                                      Icon(_iconMap[nama] ?? Icons.access_time,
-                                          color: aktif
-                                              ? Colors.black87
-                                              : _iconSoft,
-                                          size: 20),
-                                      const SizedBox(width: 10),
                                       Column(
                                         mainAxisSize: MainAxisSize.min,
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Text(nama,
-                                              style: TextStyle(
-                                                fontFamily: 'Poppins',
-                                                fontSize: 12,
-                                                fontWeight: aktif
-                                                    ? FontWeight.w700
-                                                    : FontWeight.w400,
-                                                color: aktif
-                                                    ? Colors.black87
-                                                    : _textSoft.withValues(
-                                                        alpha: 0.75),
-                                                height: 1.1,
-                                              )),
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(nama,
+                                                  style: TextStyle(
+                                                    fontFamily: Iluminasi.sans,
+                                                    fontSize: 11,
+                                                    letterSpacing: 0.5,
+                                                    fontWeight: aktif
+                                                        ? FontWeight.w500
+                                                        : FontWeight.w400,
+                                                    color: aktif
+                                                        ? _ink
+                                                        : _textSoft.withValues(
+                                                            alpha: 0.7),
+                                                    height: 1.1,
+                                                  )),
+                                              if (Iluminasi.arabOf(nama) !=
+                                                  null) ...[
+                                                const SizedBox(width: 8),
+                                                Text(Iluminasi.arabOf(nama)!,
+                                                    textDirection:
+                                                        TextDirection.rtl,
+                                                    style: TextStyle(
+                                                      fontFamily:
+                                                          Iluminasi.serif,
+                                                      fontSize: 15,
+                                                      color: aktif
+                                                          ? _ink.withValues(
+                                                              alpha: 0.8)
+                                                          : Iluminasi.goldLight
+                                                              .withValues(
+                                                                  alpha: 0.85),
+                                                      height: 1.2,
+                                                    )),
+                                              ],
+                                            ],
+                                          ),
                                           Text(jam,
                                               style: TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontSize: 26,
+                                                fontFamily: Iluminasi.serif,
+                                                fontSize: 30,
                                                 fontWeight: FontWeight.bold,
-                                                color: aktif
-                                                    ? Colors.black
-                                                    : _textSoft,
-                                                height: 1.05,
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures()
-                                                ],
+                                                color: aktif ? _ink : _textSoft,
+                                                height: 1.0,
                                               )),
                                         ],
                                       ),
@@ -266,8 +271,8 @@ class SalatSidebarZone extends StatelessWidget {
                 child: CustomPaint(
                   painter: _SidebarCurveStrokePainter(
                     params: curveParams,
-                    glowColor: _glowGreen.withValues(alpha: 0.55),
-                    glowWidth: 12,
+                    glowColor: _glowGreen.withValues(alpha: 0.25),
+                    glowWidth: 8,
                     glowBlurSigma: 6,
                     lineColor: _glowGreen.withValues(alpha: 0.95),
                     lineWidth: 1.0,
@@ -291,8 +296,12 @@ class SalatSidebarZone extends StatelessWidget {
                         height: clockDiameter,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color:
-                              Colors.white, // dulu navy gelap, sekarang putih
+                          // Muka jam gading hangat dengan cincin emas.
+                          color: const Color(0xFFFBF6EA),
+                          border: Border.all(
+                            color: Iluminasi.gold,
+                            width: clockDiameter * 0.025,
+                          ),
                           boxShadow: [
                             // Shadow gelap di bawah — kesan mengambang.
                             BoxShadow(
@@ -304,15 +313,19 @@ class SalatSidebarZone extends StatelessWidget {
                             // Glow hijau lembut menyusuri tepi lingkaran,
                             // senada dengan glow kurva sidebar.
                             BoxShadow(
-                              color: _glowGreen.withValues(alpha: 0.35),
-                              blurRadius: 22,
+                              color: _glowGreen.withValues(alpha: 0.25),
+                              blurRadius: 18,
                               spreadRadius: -2,
                             ),
                           ],
                         ),
                       ),
                       AnalogClockWidget(
-                          now: now, accentColor: DisplayThemeModeExt.gold),
+                        now: now,
+                        accentColor: Iluminasi.gold,
+                        // Muka jam zamrud tua, senada dengan sidebar.
+                        faceColor: const Color(0xFF103A2C),
+                      ),
                     ],
                   ),
                 ),

@@ -42,46 +42,54 @@ extension DisplayThemeModeExt on DisplayThemeMode {
         DisplayThemeMode.purpleRoyal => 'Purple Royal',
       };
 
+  // ── Palet "iluminasi mushaf": latar tinta pekat per tema, aksen ──
+  // tiap tema dipertahankan tapi dihaluskan agar serasi dengan emas
+  // daun (Iluminasi.gold).
   Color get background => switch (this) {
-        // ── Dulu Color(0xFF0A0A0A) (hitam pekat) — sekarang putih, ──
-        // sesuai permintaan Abu untuk template Sidebar & Jam Analog.
-        DisplayThemeMode.darkMasjid =>
-          const Color(0xFF0A0A0A), //Color(0xFFFFFFFF),
-        DisplayThemeMode.greenPersis => const Color(0xFF1B5E20),
-        DisplayThemeMode.navyIslamic => const Color(0xFF0D1B3E),
-        DisplayThemeMode.purpleRoyal => const Color(0xFF2D1B5E),
+        DisplayThemeMode.darkMasjid => const Color(0xFF0D0C0A),
+        DisplayThemeMode.greenPersis => const Color(0xFF0B2B1F),
+        DisplayThemeMode.navyIslamic => const Color(0xFF0A1530),
+        DisplayThemeMode.purpleRoyal => const Color(0xFF1C1236),
+      };
+
+  /// Cahaya lembut di bagian atas layar (lampu mihrab).
+  Color get glow => switch (this) {
+        DisplayThemeMode.darkMasjid => const Color(0xFF2A2214),
+        DisplayThemeMode.greenPersis => const Color(0xFF1C4D36),
+        DisplayThemeMode.navyIslamic => const Color(0xFF1A2E5C),
+        DisplayThemeMode.purpleRoyal => const Color(0xFF3A2766),
       };
 
   Color get surface => switch (this) {
-        DisplayThemeMode.darkMasjid => const Color(0xFF1A1A1A),
-        DisplayThemeMode.greenPersis => const Color(0xFF1A5C30),
-        DisplayThemeMode.navyIslamic => const Color(0xFF162450),
-        DisplayThemeMode.purpleRoyal => const Color(0xFF3D2870),
+        DisplayThemeMode.darkMasjid => const Color(0xFF171511),
+        DisplayThemeMode.greenPersis => const Color(0xFF113A2A),
+        DisplayThemeMode.navyIslamic => const Color(0xFF111F42),
+        DisplayThemeMode.purpleRoyal => const Color(0xFF281A4A),
       };
 
   Color get card => switch (this) {
-        DisplayThemeMode.darkMasjid => const Color(0xFF242424),
-        DisplayThemeMode.greenPersis => const Color(0xFF1E6B38),
-        DisplayThemeMode.navyIslamic => const Color(0xFF1A2D5E),
-        DisplayThemeMode.purpleRoyal => const Color(0xFF4A3280),
+        DisplayThemeMode.darkMasjid => const Color(0xFF1F1C16),
+        DisplayThemeMode.greenPersis => const Color(0xFF164632),
+        DisplayThemeMode.navyIslamic => const Color(0xFF16284F),
+        DisplayThemeMode.purpleRoyal => const Color(0xFF33225C),
       };
 
   Color get salatBarBg => switch (this) {
-        DisplayThemeMode.darkMasjid => const Color(0xFF111111),
-        DisplayThemeMode.greenPersis => const Color(0xFF0D3B1F),
-        DisplayThemeMode.navyIslamic => const Color(0xFF0A1428),
-        DisplayThemeMode.purpleRoyal => const Color(0xFF1A0F3E),
+        DisplayThemeMode.darkMasjid => const Color(0xFF090807),
+        DisplayThemeMode.greenPersis => const Color(0xFF071F16),
+        DisplayThemeMode.navyIslamic => const Color(0xFF070F24),
+        DisplayThemeMode.purpleRoyal => const Color(0xFF130C27),
       };
 
   // Warna highlight waktu aktif per tema
   Color get activeColor => switch (this) {
-        DisplayThemeMode.darkMasjid => const Color(0xFFC49A2A),
-        DisplayThemeMode.greenPersis => const Color(0xFFC49A2A),
-        DisplayThemeMode.navyIslamic => const Color(0xFF4FC3F7),
-        DisplayThemeMode.purpleRoyal => const Color(0xFFCE93D8),
+        DisplayThemeMode.darkMasjid => const Color(0xFFE8CF8A),
+        DisplayThemeMode.greenPersis => const Color(0xFFE8CF8A),
+        DisplayThemeMode.navyIslamic => const Color(0xFF9CC7EC),
+        DisplayThemeMode.purpleRoyal => const Color(0xFFD9BCE6),
       };
 
-  static const Color gold = Color(0xFFC49A2A);
+  static const Color gold = Color(0xFFC9A54C);
   static const Color white = Colors.white;
   static const Color white70 = Color(0xB3FFFFFF);
   static const Color white54 = Color(0x8AFFFFFF);

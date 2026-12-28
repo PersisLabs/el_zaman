@@ -9,6 +9,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 import '../models/display_config.dart';
+import 'ornaments.dart';
 import '../services/persis_news_capture_service.dart';
 
 class ContentSlidePanel extends StatefulWidget {
@@ -179,46 +180,72 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
 
   Widget _buildTeksSlide(ContentSlideItem item) {
     final shadow = _readableTextShadow();
+    final teks = item.teks ?? '';
+    // Teks beraksara Arab (ayat/hadis) ditampilkan RTL & lebih besar.
+    final isArab = RegExp(r'[\u0600-\u06FF]').hasMatch(teks);
+
+    // Kutipan dibingkai seperti halaman mushaf: bintang segi delapan di
+    // atas, garis emas, teks serif, lalu sumber di bawah garis.
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.format_quote_rounded,
-              color: widget.accentColor,
-              size: 32,
-              shadows: shadow,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              item.teks ?? '',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: widget.foregroundColor,
-                height: 1.4,
-                shadows: shadow,
-              ),
-            ),
-            if ((item.sumber ?? '').trim().isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                '— ${item.sumber}',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 13,
-                  fontStyle: FontStyle.italic,
-                  color: widget.accentColor,
-                  shadows: shadow,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: IlluminatedFrame(
+          color: Iluminasi.gold,
+          radius: 4,
+          fill: Colors.black.withValues(alpha: 0.35),
+          padding: const EdgeInsets.fromLTRB(32, 22, 32, 22),
+          child: SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 200,
+                  child: GoldRule(
+                    starSize: 12,
+                    color: widget.accentColor.withValues(alpha: 0.9),
+                  ),
                 ),
-              ),
-            ],
-          ],
+                const SizedBox(height: 16),
+                Text(
+                  teks,
+                  textAlign: TextAlign.center,
+                  textDirection: isArab ? TextDirection.rtl : TextDirection.ltr,
+                  style: TextStyle(
+                    fontFamily: Iluminasi.serif,
+                    fontSize: isArab ? 30 : 24,
+                    color: widget.foregroundColor == Colors.white
+                        ? Iluminasi.ivory
+                        : widget.foregroundColor,
+                    height: isArab ? 1.9 : 1.55,
+                    shadows: shadow,
+                  ),
+                ),
+                if ((item.sumber ?? '').trim().isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: 120,
+                    child: GoldRule(
+                      star: false,
+                      color: widget.accentColor.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    item.sumber!.trim(),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: Iluminasi.serif,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: widget.accentColor,
+                      shadows: shadow,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

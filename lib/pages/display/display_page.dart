@@ -28,6 +28,7 @@ import 'display_settings_grid.dart';
 import 'models/display_config.dart';
 import 'services/display_prefs.dart';
 import 'widgets/display_background_layer.dart';
+import 'widgets/ornaments.dart';
 import 'zones/header_zone.dart';
 import 'zones/salat_bar_zone.dart';
 import 'zones/running_text_zone.dart';
@@ -371,7 +372,7 @@ class _DisplayPageState extends State<DisplayPage> {
             Positioned(
               bottom:
                   (cfg.runningTextAktif && iqamah == null && azanState == null)
-                      ? 40
+                      ? 44
                       : 8,
               child: SizedBox(
                 width: 14,
@@ -416,23 +417,40 @@ class _DisplayPageState extends State<DisplayPage> {
 
   // ── Fullscreen Jendela Azan ────────────────────────────────────
   Widget _buildAzanFullscreen(AzanWindowState azan) {
-    final gold = DisplayThemeModeExt.gold;
     const darkText = Color(0xFF1A2B2A);
+    // Emas tua: tetap terbaca di atas bingkai berlatar terang.
+    const goldInk = Color(0xFF7A5A1E);
 
     return _IslamicFrameScreen(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.campaign_outlined, color: gold, size: 64),
-          const SizedBox(height: 24),
+          const Text(
+            'حَيَّ عَلَى الصَّلَاةِ',
+            textAlign: TextAlign.center,
+            textDirection: TextDirection.rtl,
+            style: TextStyle(
+              fontFamily: 'Amiri',
+              fontSize: 64,
+              fontWeight: FontWeight.w700,
+              color: goldInk,
+              height: 1.6,
+            ),
+          ),
+          const SizedBox(
+            width: 260,
+            child: GoldRule(color: goldInk, starSize: 10),
+          ),
+          const SizedBox(height: 16),
           Text(
             azan.label,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 30,
+              fontFamily: 'Amiri',
+              fontSize: 34,
               fontWeight: FontWeight.w700,
               color: darkText,
+              height: 1.2,
             ),
           ),
           if (_config.namaMasjid.trim().isNotEmpty) ...[
@@ -441,21 +459,21 @@ class _DisplayPageState extends State<DisplayPage> {
               _config.namaMasjid,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 14,
-                color: darkText.withValues(alpha: 0.6),
+                fontFamily: 'Amiri',
+                fontSize: 18,
+                color: darkText.withValues(alpha: 0.7),
               ),
             ),
           ],
           const SizedBox(height: 32),
           Text(
-            'Mari Bersiap Melaksanakan Ibadah Salat',
+            'Mari bersiap melaksanakan ibadah salat',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 15,
               fontWeight: FontWeight.w500,
-              color: gold,
+              color: darkText.withValues(alpha: 0.7),
             ),
           ),
         ],
@@ -464,8 +482,9 @@ class _DisplayPageState extends State<DisplayPage> {
   }
 
   Widget _buildIqamahFullscreen(IqamahCountdownState iqamah) {
-    final gold = DisplayThemeModeExt.gold;
     const darkText = Color(0xFF1A2B2A);
+    // Emas tua: tetap terbaca di atas bingkai berlatar terang.
+    const goldInk = Color(0xFF7A5A1E);
     final d = iqamah.sisa.isNegative ? Duration.zero : iqamah.sisa;
     final mins = d.inMinutes;
     final secs = d.inSeconds % 60;
@@ -474,20 +493,32 @@ class _DisplayPageState extends State<DisplayPage> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            iqamah.isJumat ? Icons.event_outlined : Icons.mosque_outlined,
-            color: gold,
-            size: 64,
+          const Text(
+            'قَدْ قَامَتِ الصَّلَاةُ',
+            textAlign: TextAlign.center,
+            textDirection: TextDirection.rtl,
+            style: TextStyle(
+              fontFamily: 'Amiri',
+              fontSize: 48,
+              fontWeight: FontWeight.w700,
+              color: goldInk,
+              height: 1.6,
+            ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(
+            width: 220,
+            child: GoldRule(color: goldInk, starSize: 9),
+          ),
+          const SizedBox(height: 12),
           Text(
             iqamah.label,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 28,
+              fontFamily: 'Amiri',
+              fontSize: 30,
               fontWeight: FontWeight.w700,
               color: darkText,
+              height: 1.2,
             ),
           ),
           if (_config.namaMasjid.trim().isNotEmpty) ...[
@@ -496,23 +527,25 @@ class _DisplayPageState extends State<DisplayPage> {
               _config.namaMasjid,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 14,
-                color: darkText.withValues(alpha: 0.6),
+                fontFamily: 'Amiri',
+                fontSize: 18,
+                color: darkText.withValues(alpha: 0.7),
               ),
             ),
           ],
           const SizedBox(height: 32),
-          Text(
+          FixedDigits(
             '${mins.toString().padLeft(2, '0')}:'
             '${secs.toString().padLeft(2, '0')}',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 96,
+            style: const TextStyle(
+              fontFamily: 'Amiri',
+              fontSize: 112,
               fontWeight: FontWeight.bold,
-              color: gold,
-              fontFeatures: const [FontFeature.tabularFigures()],
+              color: goldInk,
+              height: 1.0,
             ),
+            digitWidth: 0.56,
+            separatorWidth: 0.3,
           ),
           const SizedBox(height: 4),
           Text(
@@ -535,8 +568,6 @@ class _DisplayPageState extends State<DisplayPage> {
   // dipecah jadi portrait_template.dart tersendiri.
   Widget _buildPortrait(
       DisplayConfig cfg, DisplayThemeMode th, LocationProvider loc) {
-    final salatBarHeight = 56.0;
-
     return Column(children: [
       HeaderZone(
         now: _now,
@@ -584,13 +615,16 @@ class _DisplayPageState extends State<DisplayPage> {
             compact: true,
           ),
           Positioned(
-            right: 8,
-            top: -(salatBarHeight / 2 + 2),
-            child: NextSalatBadge(
-              waktuSalat: _waktuSalat,
-              now: _now,
-              config: cfg,
-              compact: true,
+            right: 12,
+            top: 0,
+            child: FractionalTranslation(
+              translation: const Offset(0, -1.2),
+              child: NextSalatBadge(
+                waktuSalat: _waktuSalat,
+                now: _now,
+                config: cfg,
+                compact: true,
+              ),
             ),
           ),
         ],

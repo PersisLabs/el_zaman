@@ -11,6 +11,7 @@ import 'package:persis_times/persis_times.dart';
 import '../../../providers/location_provider.dart';
 import '../../../providers/settings_provider.dart';
 import '../models/display_config.dart';
+import '../widgets/ornaments.dart';
 import '../services/panel_cache.dart';
 import '../panels/rotating_panel.dart'
     show PanelIsolateInput, PanelStaticData, GerhanaKontak, hitungPanelIsolate;
@@ -897,9 +898,10 @@ class _InfoPanelState extends State<InfoPanel>
           borderRadius: BorderRadius.circular(1),
           child: LinearProgressIndicator(
             value: progress,
-            backgroundColor: Colors.white.withValues(alpha: 0.1),
-            valueColor: AlwaysStoppedAnimation<Color>(gold),
-            minHeight: 2,
+            backgroundColor: gold.withValues(alpha: 0.12),
+            valueColor:
+                AlwaysStoppedAnimation<Color>(gold.withValues(alpha: 0.8)),
+            minHeight: 1.5,
           ),
         ),
       ),
@@ -938,9 +940,10 @@ class _InfoPanelState extends State<InfoPanel>
         children: [
           Text(item.judul,
               style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 15,
+                fontFamily: Iluminasi.serif,
+                fontSize: 20,
                 fontWeight: FontWeight.w700,
+                height: 1.2,
                 color: item.color,
               ),
               textAlign: TextAlign.center,
@@ -989,7 +992,7 @@ class _InfoPanelState extends State<InfoPanel>
             ),
           ],
           const SizedBox(height: 10),
-          Container(height: 1, color: Colors.white.withValues(alpha: 0.12)),
+          GoldRule(color: item.color.withValues(alpha: 0.6), starSize: 7),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(
@@ -1618,26 +1621,26 @@ class _ItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // Bingkai iluminasi garis ganda; warna bingkai mengikuti jenis item.
+    return SizedBox(
       width: double.infinity,
       height: expand ? double.infinity : null,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color:
-            Colors.black.withValues(alpha: 0.70), //oppasitas kotak info panel
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          return SingleChildScrollView(
-            physics: const ClampingScrollPhysics(),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: child,
-            ),
-          );
-        },
+      child: IlluminatedFrame(
+        color: color,
+        radius: 8,
+        fill: Colors.black.withValues(alpha: 0.62),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: child,
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -1660,22 +1663,25 @@ class _CDBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(10),
+        color: highlight
+            ? color.withValues(alpha: 0.12)
+            : Colors.black.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(
-          color: color.withValues(alpha: highlight ? 0.6 : 0.2),
-          width: highlight ? 2.0 : 1.8,
+          color: color.withValues(alpha: highlight ? 0.7 : 0.25),
+          width: 1,
         ),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(value,
+        FixedDigits(value,
             style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 20,
+              fontFamily: Iluminasi.serif,
+              fontSize: 24,
               fontWeight: FontWeight.bold,
-              color: highlight ? color : Colors.white,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            )),
+              height: 1.1,
+              color: highlight ? color : Iluminasi.ivory,
+            ),
+            digitWidth: 0.56),
         const SizedBox(height: 2),
         Text(label,
             style: TextStyle(
@@ -1704,13 +1710,18 @@ class _CelHeader extends StatelessWidget {
     return Row(children: [
       Icon(icon, color: color, size: 16),
       const SizedBox(width: 8),
-      Text(label,
-          style: TextStyle(
-            fontFamily: 'Poppins',
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: color,
-          )),
+      Flexible(
+        child: Text(label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: Iluminasi.serif,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+              color: color,
+            )),
+      ),
     ]);
   }
 }

@@ -43,7 +43,6 @@ class KlasikTemplate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final th = config.theme;
-    const salatBarHeight = 68.0;
 
     return Column(children: [
       HeaderZone(
@@ -83,11 +82,16 @@ class KlasikTemplate extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           SalatBarZone(waktuSalat: waktuSalat, now: now, config: config),
+          // Badge "Menjelang ..." duduk tepat di atas garis emas bar,
+          // tidak menutupi kaligrafi nama salat di sel terakhir.
           Positioned(
-            right: 8,
-            top: -(salatBarHeight / 2 + 4),
-            child: NextSalatBadge(
-                waktuSalat: waktuSalat, now: now, config: config),
+            right: 16,
+            top: 0,
+            child: FractionalTranslation(
+              translation: const Offset(0, -1.2),
+              child: NextSalatBadge(
+                  waktuSalat: waktuSalat, now: now, config: config),
+            ),
           ),
         ],
       ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/display_config.dart';
+import '../widgets/ornaments.dart';
 
 class HeaderZone extends StatelessWidget {
   final DateTime now;
@@ -52,9 +53,6 @@ class HeaderZone extends StatelessWidget {
   String get _hari => _namaHari[now.weekday - 1];
   String get _bulan => _namaBulan[now.month - 1];
   String get _tanggalM => '$_hari, ${now.day} $_bulan ${now.year}';
-  String get _jam => '${now.hour.toString().padLeft(2, '0')}:'
-      '${now.minute.toString().padLeft(2, '0')}:'
-      '${now.second.toString().padLeft(2, '0')}';
 
   /// Format koordinat seperti di tab home:
   /// -6° 58' 15.91" LS | 107° 31' 2.77" BT | 738 Mdpl
@@ -79,109 +77,165 @@ class HeaderZone extends StatelessWidget {
     return '$lat | $lon$elStr';
   }
 
+  String get _jamMenit => '${now.hour.toString().padLeft(2, '0')}:'
+      '${now.minute.toString().padLeft(2, '0')}';
+  String get _detik => now.second.toString().padLeft(2, '0');
+
+  String get _hijriah => tanggalHijriah.contains('|')
+      ? tanggalHijriah.split('|').last.trim()
+      : tanggalHijriah;
+
+  bool get _adaLokasi =>
+      locationName.isNotEmpty && locationName != 'Menunggu GPS...';
+
   @override
   Widget build(BuildContext context) {
-    final gold = DisplayThemeModeExt.gold;
-    final th = config.theme;
-
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: compact ? 6 : 10,
+      padding: EdgeInsets.fromLTRB(
+        compact ? 16 : 24,
+        compact ? 8 : 12,
+        compact ? 16 : 24,
+        0,
       ),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.45),
-        border: Border(
-          bottom: BorderSide(
-            color: gold.withValues(alpha: 0.5),
-            width: 1,
-          ),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.black.withValues(alpha: 0.45),
+            Colors.black.withValues(alpha: 0.10),
+          ],
         ),
       ),
-      child: compact ? _buildCompact(gold) : _buildFull(gold, th),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        compact ? _buildCompact() : _buildFull(),
+        SizedBox(height: compact ? 8 : 10),
+        // Garis emas memudar sebagai batas bawah header.
+        const GoldRule(star: false),
+      ]),
     );
   }
 
-  Widget _buildFull(Color gold, DisplayThemeMode th) {
+  /// Jam besar: jam:menit (gading) + detik kecil (emas).
+  Widget _jamWidget(double size) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        FixedDigits(
+          _jamMenit,
+          style: TextStyle(
+            fontFamily: Iluminasi.serif,
+            fontSize: size,
+            fontWeight: FontWeight.w700,
+            color: Iluminasi.ivory,
+            height: 1.0,
+          ),
+          digitWidth: 0.56,
+          separatorWidth: 0.26,
+        ),
+        SizedBox(width: size * 0.08),
+        FixedDigits(
+          _detik,
+          style: TextStyle(
+            fontFamily: Iluminasi.serif,
+            fontSize: size * 0.5,
+            fontWeight: FontWeight.w700,
+            color: Iluminasi.goldLight,
+            height: 1.0,
+          ),
+          digitWidth: 0.56,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFull() {
     final koordinat = _formatKoordinat();
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Kiri: tanggal Masehi + Hijriah (left-aligned)
+        // Kiri: Hijriah (utama, serif emas) + Masehi (sekunder)
         Expanded(
           flex: 3,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (_hijriah.isNotEmpty)
+                Text(
+                  _hijriah,
+                  style: const TextStyle(
+                    fontFamily: Iluminasi.serif,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    color: Iluminasi.goldLight,
+                    height: 1.2,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               Text(
                 _tanggalM,
-                style: TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 13,
-                  color: DisplayThemeModeExt.white70,
-                  fontWeight: FontWeight.w500,
+                style: const TextStyle(
+                  fontFamily: Iluminasi.sans,
+                  fontSize: 12.5,
+                  color: Iluminasi.ivoryMuted,
+                  letterSpacing: 0.3,
                 ),
-                textAlign: TextAlign.left,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              if (tanggalHijriah.isNotEmpty)
-                Text(
-                  tanggalHijriah.contains('|')
-                      ? tanggalHijriah.split('|').last.trim()
-                      : tanggalHijriah,
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 12,
-                    color: gold.withValues(alpha: 0.9),
-                  ),
-                  textAlign: TextAlign.left,
-                ),
             ],
           ),
         ),
 
-        // Tengah: nama masjid + lokasi + koordinat (center-aligned)
+        // Tengah: nama masjid + ornamen + lokasi
         Expanded(
           flex: 4,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 config.namaMasjid,
-                style: TextStyle(
-                  fontFamily: 'ElMessiri',
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: gold,
-                  height: 1.1,
+                style: const TextStyle(
+                  fontFamily: Iluminasi.serif,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  color: Iluminasi.goldLight,
+                  height: 1.15,
                 ),
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              if (locationName.isNotEmpty && locationName != 'Menunggu GPS...')
+              const SizedBox(
+                width: 220,
+                child: GoldRule(starSize: 7),
+              ),
+              const SizedBox(height: 3),
+              if (_adaLokasi)
                 Text(
                   locationName,
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
+                  style: const TextStyle(
+                    fontFamily: Iluminasi.sans,
                     fontSize: 11,
-                    color: DisplayThemeModeExt.white54,
+                    color: Iluminasi.ivoryMuted,
                   ),
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-              // ── Koordinat ──
               if (koordinat.isNotEmpty)
                 Text(
                   koordinat,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 9.5,
-                    color: DisplayThemeModeExt.white54.withValues(alpha: 0.7),
+                    color: Iluminasi.ivoryFaint,
                     letterSpacing: 0.2,
                   ),
                   textAlign: TextAlign.center,
@@ -192,27 +246,22 @@ class HeaderZone extends StatelessWidget {
           ),
         ),
 
-        // Kanan: jam besar (tetap)
+        // Kanan: jam
         Expanded(
           flex: 3,
-          child: Text(
-            _jam,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 40,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-              letterSpacing: 2,
-              fontFeatures: [FontFeature.tabularFigures()],
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: _jamWidget(56),
             ),
-            textAlign: TextAlign.right,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildCompact(Color gold) {
+  Widget _buildCompact() {
     final koordinat = _formatKoordinat();
 
     return Row(children: [
@@ -223,22 +272,23 @@ class HeaderZone extends StatelessWidget {
           children: [
             Text(
               config.namaMasjid,
-              style: TextStyle(
-                fontFamily: 'ElMessiri',
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: gold,
+              style: const TextStyle(
+                fontFamily: Iluminasi.serif,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Iluminasi.goldLight,
+                height: 1.15,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            if (locationName.isNotEmpty && locationName != 'Menunggu GPS...')
+            if (_adaLokasi)
               Text(
                 locationName,
-                style: TextStyle(
-                  fontFamily: 'Poppins',
-                  fontSize: 9,
-                  color: DisplayThemeModeExt.white54,
+                style: const TextStyle(
+                  fontFamily: Iluminasi.sans,
+                  fontSize: 9.5,
+                  color: Iluminasi.ivoryMuted,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -246,10 +296,10 @@ class HeaderZone extends StatelessWidget {
             if (koordinat.isNotEmpty)
               Text(
                 koordinat,
-                style: TextStyle(
+                style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 8,
-                  color: DisplayThemeModeExt.white54.withValues(alpha: 0.7),
+                  color: Iluminasi.ivoryFaint,
                   letterSpacing: 0.2,
                 ),
                 maxLines: 1,
@@ -262,20 +312,27 @@ class HeaderZone extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text(_jam,
+          _jamWidget(30),
+          const SizedBox(height: 2),
+          if (_hijriah.isNotEmpty)
+            Text(
+              _hijriah,
               style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-                fontFeatures: [FontFeature.tabularFigures()],
-              )),
-          Text(_tanggalM,
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 10,
-                color: DisplayThemeModeExt.white70,
-              )),
+                fontFamily: Iluminasi.serif,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Iluminasi.goldLight,
+                height: 1.2,
+              ),
+            ),
+          Text(
+            _tanggalM,
+            style: const TextStyle(
+              fontFamily: Iluminasi.sans,
+              fontSize: 9.5,
+              color: Iluminasi.ivoryMuted,
+            ),
+          ),
         ],
       ),
     ]);

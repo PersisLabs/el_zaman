@@ -10,8 +10,8 @@ import 'package:flutter/material.dart';
 
 import 'models/display_config.dart';
 
-const Color kDisplaySettingsGreen = Color(0xFF1A5C30);
-const Color kDisplaySettingsGold = Color(0xFFC49A2A);
+const Color kDisplaySettingsGreen = Color(0xFF0F3D24);
+const Color kDisplaySettingsGold = Color(0xFFC9A54C);
 
 /// Mixin berisi helper widget yang dipakai berulang di tiap halaman
 /// kategori (judul section, kotak info, switch tile, dst).
@@ -24,9 +24,10 @@ mixin SettingsHelpersMixin<T extends StatefulWidget> on State<T> {
         const SizedBox(width: 8),
         Text(title,
             style: TextStyle(
-              fontFamily: 'Poppins',
-              fontSize: 14,
+              fontFamily: 'Amiri',
+              fontSize: 18,
               fontWeight: FontWeight.w700,
+              height: 1.2,
               color: green,
             )),
       ]);
@@ -201,24 +202,27 @@ class CategoryScaffold extends StatelessWidget {
         Navigator.pop(context, getConfig());
       },
       child: Scaffold(
-        backgroundColor: Colors.grey[100],
+        backgroundColor: const Color(0xFFF8F5EE),
         appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => _back(context),
           ),
           title: Row(children: [
-            Icon(icon, size: 20),
-            const SizedBox(width: 8),
+            Icon(icon, size: 20, color: kDisplaySettingsGold),
+            const SizedBox(width: 10),
             Text(title,
                 style: const TextStyle(
-                    fontFamily: 'Poppins',
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16)),
+                    fontFamily: 'Amiri',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 21)),
           ]),
           backgroundColor: kDisplaySettingsGreen,
-          foregroundColor: Colors.white,
+          foregroundColor: const Color(0xFFF5EEDC),
           elevation: 0,
+          shape: const Border(
+            bottom: BorderSide(color: kDisplaySettingsGold, width: 1),
+          ),
         ),
         body: body,
       ),
