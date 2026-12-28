@@ -993,10 +993,10 @@ packages:
     dependency: "direct main"
     description:
       name: persis_times
-      sha256: "9dc9720b7149158d406d0e09a0bb1ff2f4434e5d5df8a97e992dc5d6dfe9294e"
+      sha256: ad2311b37a0b9ab5a11ff6d9c6bf828ef0539f4a162c948a6b1bfa19a59f3782
       url: "https://pub.dev"
     source: hosted
-    version: "1.0.43"
+    version: "1.0.53"
   petitparser:
     dependency: transitive
     description:
