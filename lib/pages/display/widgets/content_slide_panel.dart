@@ -194,56 +194,64 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
           radius: 4,
           fill: Colors.black.withValues(alpha: 0.35),
           padding: const EdgeInsets.fromLTRB(32, 22, 32, 22),
-          child: SingleChildScrollView(
-            physics: const ClampingScrollPhysics(),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 200,
-                  child: GoldRule(
-                    starSize: 12,
-                    color: widget.accentColor.withValues(alpha: 0.9),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  teks,
-                  textAlign: TextAlign.center,
-                  textDirection: isArab ? TextDirection.rtl : TextDirection.ltr,
-                  style: TextStyle(
-                    fontFamily: Iluminasi.serif,
-                    fontSize: isArab ? 30 : 24,
-                    color: widget.foregroundColor == Colors.white
-                        ? Iluminasi.ivory
-                        : widget.foregroundColor,
-                    height: isArab ? 1.9 : 1.55,
-                    shadows: shadow,
-                  ),
-                ),
-                if ((item.sumber ?? '').trim().isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: 120,
-                    child: GoldRule(
-                      star: false,
-                      color: widget.accentColor.withValues(alpha: 0.6),
+          // Kutipan panjang diperkecil (bukan dipotong / di-scroll) supaya
+          // selalu tampil utuh di dalam bingkai, berapa pun tinggi panelnya.
+          child: LayoutBuilder(
+            builder: (context, c) => FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+                width: c.maxWidth,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 200,
+                      child: GoldRule(
+                        starSize: 12,
+                        color: widget.accentColor.withValues(alpha: 0.9),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    item.sumber!.trim(),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: Iluminasi.serif,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: widget.accentColor,
-                      shadows: shadow,
+                    const SizedBox(height: 16),
+                    Text(
+                      teks,
+                      textAlign: TextAlign.center,
+                      textDirection:
+                          isArab ? TextDirection.rtl : TextDirection.ltr,
+                      style: TextStyle(
+                        fontFamily: Iluminasi.serif,
+                        fontSize: isArab ? 30 : 24,
+                        color: widget.foregroundColor == Colors.white
+                            ? Iluminasi.ivory
+                            : widget.foregroundColor,
+                        height: isArab ? 1.9 : 1.55,
+                        shadows: shadow,
+                      ),
                     ),
-                  ),
-                ],
-              ],
+                    if ((item.sumber ?? '').trim().isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: 120,
+                        child: GoldRule(
+                          star: false,
+                          color: widget.accentColor.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        item.sumber!.trim(),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: Iluminasi.serif,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: widget.accentColor,
+                          shadows: shadow,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),

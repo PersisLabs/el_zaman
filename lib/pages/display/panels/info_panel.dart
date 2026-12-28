@@ -935,7 +935,9 @@ class _InfoPanelState extends State<InfoPanel>
     return _ItemCard(
       color: item.color,
       expand: true,
+      fit: true,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(item.judul,
@@ -1613,10 +1615,15 @@ class _ItemCard extends StatelessWidget {
   final Widget child;
   final bool expand;
 
+  /// true → isi diperkecil (scale down) supaya selalu muat di kartu,
+  /// dipakai untuk tata letak berukuran tetap seperti hitung mundur.
+  final bool fit;
+
   const _ItemCard({
     required this.color,
     required this.child,
     this.expand = false,
+    this.fit = false,
   });
 
   @override
@@ -1632,6 +1639,14 @@ class _ItemCard extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         child: LayoutBuilder(
           builder: (context, constraints) {
+            if (fit) {
+              return Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SizedBox(width: constraints.maxWidth, child: child),
+                ),
+              );
+            }
             return SingleChildScrollView(
               physics: const ClampingScrollPhysics(),
               child: ConstrainedBox(
