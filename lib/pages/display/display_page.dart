@@ -531,7 +531,7 @@ class _DisplayPageState extends State<DisplayPage> {
               height: 38,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0xF20D0C0A),
+                color: const Color(0xFF0D0C0A),
                 border: Border(
                     top: BorderSide(
                         color: Iluminasi.gold.withValues(alpha: 0.8),
