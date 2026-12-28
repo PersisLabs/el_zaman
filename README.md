@@ -103,15 +103,74 @@ flutter build apk --release    # APK release
 
 Hasil build ada di `build/app/outputs/flutter-apk/`.
 
-> [!NOTE]
-> Build release saat ini masih ditandatangani dengan debug key.
+### Signing release
+
+APK release ditandatangani keystore tetap supaya update bisa dipasang di atas versi lama
+tanpa uninstall (dan tanpa kehilangan pengaturan masjid). Gradle membaca
+`android/key.properties` (gitignored):
+
+```properties
+storeFile=/path/ke/el_zaman-release.jks
+storePassword=...
+keyAlias=el_zaman
+keyPassword=...
+```
+
+Tanpa file ini build release memakai debug key (hanya untuk uji coba).
+
+> [!WARNING]
+> Simpan cadangan keystore dan password-nya di tempat aman. Kalau hilang, update aplikasi
+> tidak bisa dipasang di atas versi yang sudah terpasang; semua TV harus uninstall dulu.
+
+## Android TV (mode kiosk)
+
+Aplikasi siap dipasang di Android TV: tampil di launcher TV (dengan banner), bisa
+dioperasikan dengan remote D-pad, layar tidak mati/screensaver selama aplikasi tampil, dan
+orientasi dikunci landscape.
+
+**Remote:** di layar jadwal, tekan **OK** (atau Enter/Menu) untuk membuka pengaturan. Di
+halaman pengaturan, pindah dengan tombol arah dan pilih dengan OK. Lokasi masjid diatur
+manual lewat **Lokasi** (TV tidak punya GPS).
+
+**Pemasangan pertama** (dengan `adb` lewat jaringan; aktifkan *Developer options* →
+*USB/Network debugging* di TV):
+
+```bash
+adb connect <ip-tv>:5555
+adb install app-release.apk
+
+# Izin lokasi & notifikasi (tidak ada dialog yang nyaman di TV)
+adb shell pm grant com.dhr.elzaman.el_zaman android.permission.ACCESS_FINE_LOCATION
+adb shell pm grant com.dhr.elzaman.el_zaman android.permission.POST_NOTIFICATIONS
+
+# Mode kiosk: jadikan el-Zaman aplikasi beranda (HOME). TV langsung membuka
+# el-Zaman saat menyala dan saat tombol Home ditekan.
+adb shell cmd package set-home-activity com.dhr.elzaman.el_zaman/.MainActivity
+
+# Cadangan bila launcher bawaan tidak bisa diganti: izinkan el-Zaman membuka
+# dirinya sendiri setelah boot.
+adb shell appops set com.dhr.elzaman.el_zaman SYSTEM_ALERT_WINDOW allow
+```
+
+Buka aplikasi, atur pengaturan, lalu tekan **Simpan pengaturan**. Setelah itu setiap kali TV
+menyala aplikasi langsung menampilkan layar jadwal.
+
+Untuk keluar dari mode kiosk (mis. memakai TV untuk keperluan lain):
+
+```bash
+adb shell cmd package set-home-activity <paket-launcher-bawaan>/<activity>
+# atau hapus aplikasinya: adb uninstall com.dhr.elzaman.el_zaman
+```
 
 ## CI/CD
 
 - **Build APK** (`.github/workflows/build-apk.yml`) berjalan setiap ada push ke `main`, pull
   request, atau dijalankan manual. Workflow ini membuat `.env` dari repository secrets
-  (`TIMEZONE_API_KEY`, `GOOGLE_PLACES_API_KEY`, `GOOGLE_MAPS_API_KEY`), membangun APK
-  release, lalu meng-upload-nya sebagai artifact selama 14 hari.
+  (`TIMEZONE_API_KEY`, `GOOGLE_PLACES_API_KEY`, `GOOGLE_MAPS_API_KEY`), menyiapkan keystore
+  release dari secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+  `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`), membangun APK release, lalu
+  meng-upload-nya sebagai artifact selama 14 hari. PR Dependabot tidak mendapat secrets
+  tersebut, sehingga APK-nya ditandatangani debug key.
 - **Dependabot** (`.github/dependabot.yml`) memeriksa update dependency `pub`, `gradle`, dan
   GitHub Actions setiap hari pukul 05.00 WIB.
 

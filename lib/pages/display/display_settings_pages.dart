@@ -30,6 +30,7 @@ import '../home_page/tabs/dms_picker_page.dart';
 import 'models/display_config.dart';
 import 'display_settings_shared.dart';
 import 'widgets/ornaments.dart';
+import '../../utils/device_profile.dart';
 
 // ══════════════════════════════════════════════════════════════════
 // HELPER GROUPING — dipakai di semua halaman di bawah supaya tiap
@@ -170,28 +171,31 @@ class _DisplayTampilanPageState extends State<DisplayTampilanPage>
 
           // ── GROUP 2: LAYOUT & ORIENTASI ───────────────────────
           _groupHeader('Layout & Orientasi', accentColor: green),
-          sectionTitle('Orientasi Layar', Icons.screen_rotation_outlined),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(
-                child: optCard(
-              'Landscape',
-              Icons.stay_current_landscape,
-              _cfg.orientation == DisplayOrientation.landscape,
-              () => setState(() => _cfg =
-                  _cfg.copyWith(orientation: DisplayOrientation.landscape)),
-            )),
-            const SizedBox(width: 12),
-            Expanded(
-                child: optCard(
-              'Portrait',
-              Icons.stay_current_portrait,
-              _cfg.orientation == DisplayOrientation.portrait,
-              () => setState(() => _cfg =
-                  _cfg.copyWith(orientation: DisplayOrientation.portrait)),
-            )),
-          ]),
-          const SizedBox(height: 20),
+          // Layar TV selalu landscape: pilihan orientasi disembunyikan.
+          if (!DeviceProfile.isTv) ...[
+            sectionTitle('Orientasi Layar', Icons.screen_rotation_outlined),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(
+                  child: optCard(
+                'Landscape',
+                Icons.stay_current_landscape,
+                _cfg.orientation == DisplayOrientation.landscape,
+                () => setState(() => _cfg =
+                    _cfg.copyWith(orientation: DisplayOrientation.landscape)),
+              )),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: optCard(
+                'Portrait',
+                Icons.stay_current_portrait,
+                _cfg.orientation == DisplayOrientation.portrait,
+                () => setState(() => _cfg =
+                    _cfg.copyWith(orientation: DisplayOrientation.portrait)),
+              )),
+            ]),
+            const SizedBox(height: 20),
+          ],
           sectionTitle('Template Layout', Icons.dashboard_customize_outlined),
           const SizedBox(height: 4),
           infoBox(
@@ -276,7 +280,7 @@ class _DisplayTampilanPageState extends State<DisplayTampilanPage>
 
   Widget _themeCard(DisplayThemeMode t) {
     final selected = _cfg.theme == t;
-    return GestureDetector(
+    return TvTappable(
       onTap: () => setState(() => _cfg = _cfg.copyWith(theme: t)),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -410,7 +414,8 @@ class _DisplayKontenPageState extends State<DisplayKontenPage>
             children: [5, 8, 10, 15].map((sec) {
               final active = _cfg.slideDurationSeconds == sec;
               return Expanded(
-                child: GestureDetector(
+                child: TvTappable(
+                  borderRadius: BorderRadius.circular(10),
                   onTap: () => setState(
                       () => _cfg = _cfg.copyWith(slideDurationSeconds: sec)),
                   child: AnimatedContainer(
@@ -1212,7 +1217,8 @@ class _DisplayRunningTextPageState extends State<DisplayRunningTextPage>
                   return Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: GestureDetector(
+                      child: TvTappable(
+                        borderRadius: BorderRadius.circular(10),
                         onTap: () => setState(
                             () => _cfg = _cfg.copyWith(runningTextSpeed: s)),
                         child: AnimatedContainer(

@@ -20,6 +20,16 @@ class DisplayPrefs {
     }
   }
 
+  /// true bila pengaturan display sudah pernah disimpan (setup awal selesai).
+  static Future<bool> hasSaved() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.containsKey(_kKey);
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> save(DisplayConfig config) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kKey, config.toJsonString());

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'display/display_settings_grid.dart';
 import 'display/services/display_prefs.dart';
+import 'display/display_page.dart';
+import '../utils/device_profile.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -112,11 +114,17 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
       await _exitController.forward().orCancel;
 
       final config = await configFuture;
+      // Mode kiosk TV: bila setup awal sudah pernah disimpan, langsung ke
+      // layar display (pengaturan tetap bisa dibuka dengan tombol OK/Menu).
+      final langsungDisplay =
+          DeviceProfile.isTv && await DisplayPrefs.hasSaved();
       if (!mounted) return;
 
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(
-          pageBuilder: (_, __, ___) => DisplaySettingsGridPage(config: config),
+          pageBuilder: (_, __, ___) => langsungDisplay
+              ? const DisplayPage()
+              : DisplaySettingsGridPage(config: config),
           transitionDuration: _kExitDuration,
           transitionsBuilder: (_, animation, __, child) => FadeTransition(
             opacity: animation,

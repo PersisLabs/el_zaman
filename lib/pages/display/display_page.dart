@@ -23,6 +23,7 @@ import '../../providers/location_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/notification_service.dart';
 import '../../services/prayer_notification_scheduler.dart';
+import '../../utils/device_profile.dart';
 
 import 'display_settings_grid.dart';
 import 'models/display_config.dart';
@@ -180,7 +181,9 @@ class _DisplayPageState extends State<DisplayPage> {
   }
 
   void _applyOrientation() {
-    if (_config.orientation == DisplayOrientation.landscape) {
+    // Layar TV selalu landscape — abaikan pilihan portrait.
+    if (DeviceProfile.isTv ||
+        _config.orientation == DisplayOrientation.landscape) {
       SystemChrome.setPreferredOrientations([
         DeviceOrientation.landscapeLeft,
         DeviceOrientation.landscapeRight,
@@ -194,10 +197,7 @@ class _DisplayPageState extends State<DisplayPage> {
   }
 
   void _restoreOrientation() {
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-    ]);
+    SystemChrome.setPreferredOrientations(DeviceProfile.defaultOrientations);
   }
 
   void _enterFullscreen() =>
@@ -328,62 +328,83 @@ class _DisplayPageState extends State<DisplayPage> {
         ? null
         : computeIqamahState(waktuSalat: _waktuSalat, now: _now, config: cfg);
 
-    return Scaffold(
-      backgroundColor: pageBgColor,
-      body: Stack(
-        children: [
-          // ── Background GLOBAL: untuk Klasik & Portrait. Sidebar & ──
-          // Jam landscape menggambar background sendiri di dalam
-          // kolom kontennya (lihat SidebarJamTemplate).
-          if (!isSidebarJamLandscape)
-            DisplayBackgroundLayer(config: cfg, pageBgColor: pageBgColor),
+    // Remote TV: tombol OK / Enter / Menu membuka pengaturan, karena
+    // tombol gear kecil di pojok tidak bisa dijangkau dengan D-pad.
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        final keys = {
+          LogicalKeyboardKey.select,
+          LogicalKeyboardKey.enter,
+          LogicalKeyboardKey.numpadEnter,
+          LogicalKeyboardKey.contextMenu,
+          LogicalKeyboardKey.gameButtonA,
+        };
+        if (keys.contains(event.logicalKey)) {
+          _openSettings();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Scaffold(
+        backgroundColor: pageBgColor,
+        body: Stack(
+          children: [
+            // ── Background GLOBAL: untuk Klasik & Portrait. Sidebar & ──
+            // Jam landscape menggambar background sendiri di dalam
+            // kolom kontennya (lihat SidebarJamTemplate).
+            if (!isSidebarJamLandscape)
+              DisplayBackgroundLayer(config: cfg, pageBgColor: pageBgColor),
 
-          if (azanState != null)
-            _buildAzanFullscreen(azanState)
-          else if (iqamah != null)
-            _buildIqamahFullscreen(iqamah)
-          else
-            isLand
-                ? _buildLandscapeRouter(cfg, loc)
-                : _buildPortrait(cfg, th, loc),
+            if (azanState != null)
+              _buildAzanFullscreen(azanState)
+            else if (iqamah != null)
+              _buildIqamahFullscreen(iqamah)
+            else
+              isLand
+                  ? _buildLandscapeRouter(cfg, loc)
+                  : _buildPortrait(cfg, th, loc),
 
-          Positioned(
-            top: 6,
-            right: 6,
-            child: GestureDetector(
-              onTap: _openSettings,
-              child: Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.3),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.15),
+            Positioned(
+              top: 6,
+              right: 6,
+              child: GestureDetector(
+                onTap: _openSettings,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.3),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.15),
+                    ),
+                  ),
+                  child: Icon(Icons.settings_outlined,
+                      color: Colors.white.withValues(alpha: 0.45), size: 12),
+                ),
+              ),
+            ),
+
+            if (_isCalculating)
+              Positioned(
+                bottom: (cfg.runningTextAktif &&
+                        iqamah == null &&
+                        azanState == null)
+                    ? 44
+                    : 8,
+                child: SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: DisplayThemeModeExt.gold,
                   ),
                 ),
-                child: Icon(Icons.settings_outlined,
-                    color: Colors.white.withValues(alpha: 0.45), size: 12),
               ),
-            ),
-          ),
-
-          if (_isCalculating)
-            Positioned(
-              bottom:
-                  (cfg.runningTextAktif && iqamah == null && azanState == null)
-                      ? 44
-                      : 8,
-              child: SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: DisplayThemeModeExt.gold,
-                ),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

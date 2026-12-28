@@ -30,16 +30,33 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
+    <!-- Kiosk Android TV: izin membuka aplikasi dari BootReceiver (Android 10+
+         membatasi start activity dari background). Di TV diberikan sekali via
+         adb, lihat README bagian Android TV. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- Storage (untuk image_picker di konten slide) -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28"/>
 
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <!--      HARDWARE OPSIONAL — supaya bisa dipasang di Android TV  -->
+    <!--  (izin lokasi otomatis menganggap GPS wajib; TV tidak punya)  -->
+    <!-- ═══════════════════════════════════════════════════════════ -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.faketouch" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
+
     <application
         android:label="el-Zaman"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:banner="@drawable/banner"
         android:enableOnBackInvokedCallback="true"
         android:requestLegacyExternalStorage="true"
         android:hardwareAccelerated="true">
@@ -56,7 +73,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
@@ -76,8 +93,29 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+                <!-- Tampil di launcher Android TV -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+            <!-- Mode kiosk: bisa dijadikan aplikasi beranda (HOME) sehingga TV
+                 langsung membuka el-Zaman saat menyala / tombol Home ditekan. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.HOME"/>
+                <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
+
+        <!-- Kiosk cadangan: buka el-Zaman setelah boot bila belum jadi HOME -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </receiver>
 
         <!-- ═══════════════════════════════════════════════════════ -->
         <!--           FLUTTER LOCAL NOTIFICATIONS RECEIVERS        -->
