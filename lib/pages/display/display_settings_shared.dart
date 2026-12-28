@@ -24,10 +24,9 @@ mixin SettingsHelpersMixin<T extends StatefulWidget> on State<T> {
         const SizedBox(width: 8),
         Text(title,
             style: TextStyle(
-              fontFamily: 'Amiri',
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              height: 1.2,
+              fontFamily: 'Poppins',
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
               color: green,
             )),
       ]);

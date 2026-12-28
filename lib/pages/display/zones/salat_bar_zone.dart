@@ -219,7 +219,7 @@ class _SalatCell extends StatelessWidget {
             : null,
       ),
       child: aktif
-          ? Stack(children: [
+          ? Stack(clipBehavior: Clip.none, children: [
               Positioned.fill(child: content),
               // Garis emas atas & bawah + bintang penanda waktu aktif.
               Positioned(
@@ -235,11 +235,11 @@ class _SalatCell extends StatelessWidget {
                 child: GoldRule(star: false, color: accent, thickness: 2),
               ),
               Positioned(
-                top: compact ? 3 : 5,
+                top: compact ? -4 : -5,
                 left: 0,
                 right: 0,
                 child: Center(
-                  child: KhatamStar(size: compact ? 6 : 8, color: accent),
+                  child: KhatamStar(size: compact ? 9 : 11, color: accent),
                 ),
               ),
             ])

@@ -941,9 +941,9 @@ class _InfoPanelState extends State<InfoPanel>
           Text(item.judul,
               style: TextStyle(
                 fontFamily: Iluminasi.serif,
-                fontSize: 20,
+                fontSize: 18,
                 fontWeight: FontWeight.w700,
-                height: 1.2,
+                height: 1.15,
                 color: item.color,
               ),
               textAlign: TextAlign.center,
@@ -991,9 +991,9 @@ class _InfoPanelState extends State<InfoPanel>
               ],
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           GoldRule(color: item.color.withValues(alpha: 0.6), starSize: 7),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Row(children: [
             Expanded(
                 child: _CDBox(
@@ -1629,7 +1629,7 @@ class _ItemCard extends StatelessWidget {
         color: color,
         radius: 8,
         fill: Colors.black.withValues(alpha: 0.62),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
@@ -1676,9 +1676,9 @@ class _CDBox extends StatelessWidget {
         FixedDigits(value,
             style: TextStyle(
               fontFamily: Iluminasi.serif,
-              fontSize: 24,
+              fontSize: 21,
               fontWeight: FontWeight.bold,
-              height: 1.1,
+              height: 1.0,
               color: highlight ? color : Iluminasi.ivory,
             ),
             digitWidth: 0.56),
