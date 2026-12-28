@@ -36,6 +36,7 @@ dependencies:
   flutter_inappwebview: ^6.1.5
   youtube_player_flutter: ^11.0.0
   flutter_dotenv: ^6.0.2
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:
@@ -57,6 +58,8 @@ flutter:
     - assets/images/
     - assets/icons/
     - assets/sounds/adzan.mp3
+    - assets/sounds/beep.mp3
+    - assets/web/
 
   fonts:
     - family: Poppins

@@ -13,6 +13,8 @@ import '../../providers/settings_provider.dart';
 import 'display_settings_pages.dart';
 import 'display_page.dart';
 import 'services/display_prefs.dart';
+import 'services/remote_config_server.dart';
+import 'display_remote_page.dart';
 
 // ── Warna brand ─────────────────────────────────────────────────────
 const Color _brandGreenDark = Color(0xFF0F3D24);
@@ -99,10 +101,12 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
 
     WidgetsBinding.instance
         .addPostFrameCallback((_) => _hitungTanggalHijriah());
+    RemoteConfigServer.instance.versiKonfigurasi.addListener(_onUbahDariHp);
   }
 
   @override
   void dispose() {
+    RemoteConfigServer.instance.versiKonfigurasi.removeListener(_onUbahDariHp);
     _dateToggleTimer?.cancel();
     super.dispose();
   }
@@ -124,6 +128,18 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
 
     if (!mounted) return;
     setState(() => _tanggalHijriah = '$hari, $hijri');
+  }
+
+  /// Pengaturan diubah dari HP saat halaman ini terbuka: ambil versi
+  /// terbaru supaya tombol Simpan di TV tidak menimpanya dengan data lama.
+  Future<void> _onUbahDariHp() async {
+    final cfg = await DisplayPrefs.load();
+    if (!mounted) return;
+    setState(() => _cfg = cfg);
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Pengaturan diperbarui dari HP'),
+      duration: Duration(seconds: 2),
+    ));
   }
 
   // ── Navigasi ke halaman kategori ───────────────────────────────
@@ -200,6 +216,15 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
           description: 'Versi waktu Salat, ihtiyath, kalender & kiblat',
           icon: Icons.tune_outlined,
           onTap: () => _openCategory((cfg) => DisplaySalatPage(config: cfg)),
+        ),
+        _GridCategory(
+          label: 'Atur dari HP',
+          description: 'Ubah pengaturan lewat browser HP di Wi-Fi yang sama',
+          icon: Icons.phonelink_setup_outlined,
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const DisplayRemotePage()),
+          ),
         ),
       ];
 
