@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/constants.dart';
+import '../utils/device_profile.dart';
 import '../utils/kota_list.dart';
 
 // ─── LocationProvider ────────────────────────────────────────────────────────
@@ -143,6 +144,16 @@ class LocationProvider extends ChangeNotifier {
     _isManualLocation =
         prefs.getBool('isManualLocation') ?? false; // ✅ Load from cache
     await _loadFromCache();
+    if (DeviceProfile.isTv) {
+      // Android TV tidak punya GPS: pakai lokasi manual / daftar kota yang
+      // tersimpan, tanpa menyalakan stream GPS (yang hanya akan gagal).
+      _isLoading = false;
+      _hasLocation = true;
+      _ready = true;
+      _errorMessage = null;
+      notifyListeners();
+      return;
+    }
     await _startLocationStream();
   }
 
@@ -153,6 +164,12 @@ class LocationProvider extends ChangeNotifier {
 
     _useAutoLocation = prefs.getBool('useAutoLocation') ?? true;
     _useListLokasi = prefs.getBool('useListLokasi') ?? false;
+    if (DeviceProfile.isTv) {
+      // TV: GPS tidak tersedia. Bawaan sumber lokasi = daftar kota (paling
+      // mudah dipilih dengan remote), kecuali user sudah mengisi manual.
+      _useAutoLocation = false;
+      _useListLokasi = prefs.getBool('useListLokasi') ?? true;
+    }
     _selectedKotaNama = prefs.getString('selectedKotaNama');
     _isManualLocation =
         prefs.getBool('isManualLocation') ?? false; // ✅ Load from cache
@@ -212,6 +229,7 @@ class LocationProvider extends ChangeNotifier {
   // ─── Public API: Mode Toggle ──────────────────────────────────────────────
 
   Future<void> setAutoLocation(bool value) async {
+    if (value && DeviceProfile.isTv) return; // TV tidak punya GPS
     _useAutoLocation = value;
     if (value) _useListLokasi = false;
 
@@ -435,6 +453,7 @@ class LocationProvider extends ChangeNotifier {
   // ─── Public API: Refresh ──────────────────────────────────────────────────
 
   Future<void> refreshLocation() async {
+    if (DeviceProfile.isTv) return; // TV tidak punya GPS
     _isLoading = true;
     notifyListeners();
 

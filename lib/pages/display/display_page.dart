@@ -319,6 +319,12 @@ class _DisplayPageState extends State<DisplayPage> {
         !isLand || cfg.layoutTemplate == DisplayLayoutTemplate.klasik;
     final pageBgColor = isKlasikEffective ? th.background : Colors.black;
 
+    final overscan = DeviceProfile.isTv ? cfg.tvOverscan.fraction : 0.0;
+    final overscanPadding = EdgeInsets.symmetric(
+      horizontal: size.width * overscan,
+      vertical: size.height * overscan,
+    );
+
     final isSidebarJamLandscape =
         isLand && cfg.layoutTemplate == DisplayLayoutTemplate.sidebarJam;
 
@@ -357,52 +363,64 @@ class _DisplayPageState extends State<DisplayPage> {
             if (!isSidebarJamLandscape)
               DisplayBackgroundLayer(config: cfg, pageBgColor: pageBgColor),
 
-            if (azanState != null)
-              _buildAzanFullscreen(azanState)
-            else if (iqamah != null)
-              _buildIqamahFullscreen(iqamah)
-            else
-              isLand
-                  ? _buildLandscapeRouter(cfg, loc)
-                  : _buildPortrait(cfg, th, loc),
-
-            Positioned(
-              top: 6,
-              right: 6,
-              child: GestureDetector(
-                onTap: _openSettings,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.3),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.15),
+            // ── Konten di dalam margin aman overscan (khusus TV). Latar ──
+            // di atas tetap memenuhi layar, jadi tepi yang terpotong TV
+            // lama hanya berisi latar, bukan jadwal/tombol.
+            Positioned.fill(
+              child: Padding(
+                padding: overscanPadding,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (azanState != null)
+                      _buildAzanFullscreen(azanState)
+                    else if (iqamah != null)
+                      _buildIqamahFullscreen(iqamah)
+                    else
+                      isLand
+                          ? _buildLandscapeRouter(cfg, loc)
+                          : _buildPortrait(cfg, th, loc),
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: GestureDetector(
+                        onTap: _openSettings,
+                        child: Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.3),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.15),
+                            ),
+                          ),
+                          child: Icon(Icons.settings_outlined,
+                              color: Colors.white.withValues(alpha: 0.45),
+                              size: 12),
+                        ),
+                      ),
                     ),
-                  ),
-                  child: Icon(Icons.settings_outlined,
-                      color: Colors.white.withValues(alpha: 0.45), size: 12),
+                    if (_isCalculating)
+                      Positioned(
+                        bottom: (cfg.runningTextAktif &&
+                                iqamah == null &&
+                                azanState == null)
+                            ? 44
+                            : 8,
+                        child: SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: DisplayThemeModeExt.gold,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
-
-            if (_isCalculating)
-              Positioned(
-                bottom: (cfg.runningTextAktif &&
-                        iqamah == null &&
-                        azanState == null)
-                    ? 44
-                    : 8,
-                child: SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: DisplayThemeModeExt.gold,
-                  ),
-                ),
-              ),
           ],
         ),
       ),

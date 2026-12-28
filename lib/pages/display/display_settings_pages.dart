@@ -196,13 +196,44 @@ class _DisplayTampilanPageState extends State<DisplayTampilanPage>
             ]),
             const SizedBox(height: 20),
           ],
+          // Android TV: margin aman supaya tepi jadwal tidak terpotong di
+          // TV lama (overscan). Pilih "Tanpa" bila seluruh tepi terlihat.
+          if (DeviceProfile.isTv) ...[
+            sectionTitle('Margin Layar TV', Icons.fit_screen_outlined),
+            const SizedBox(height: 4),
+            infoBox(
+              'Bila tepi jadwal atau jam terpotong di layar TV, pilih margin '
+              'yang lebih besar.',
+              Colors.blue,
+            ),
+            const SizedBox(height: 8),
+            Row(children: [
+              for (final (i, o) in TvOverscan.values.indexed) ...[
+                if (i > 0) const SizedBox(width: 12),
+                Expanded(
+                  child: optCard(
+                    o.label,
+                    switch (o) {
+                      TvOverscan.tanpa => Icons.crop_free,
+                      TvOverscan.kecil => Icons.fit_screen_outlined,
+                      TvOverscan.standar => Icons.crop_7_5,
+                    },
+                    _cfg.tvOverscan == o,
+                    () => setState(() => _cfg = _cfg.copyWith(tvOverscan: o)),
+                  ),
+                ),
+              ],
+            ]),
+            const SizedBox(height: 20),
+          ],
           sectionTitle('Template Layout', Icons.dashboard_customize_outlined),
           const SizedBox(height: 4),
-          infoBox(
-            'Template Sidebar & Jam Analog hanya berlaku untuk orientasi '
-            'Landscape. Di Portrait, tampilan akan tetap memakai Klasik.',
-            Colors.blue,
-          ),
+          if (!DeviceProfile.isTv)
+            infoBox(
+              'Template Sidebar & Jam Analog hanya berlaku untuk orientasi '
+              'Landscape. Di Portrait, tampilan akan tetap memakai Klasik.',
+              Colors.blue,
+            ),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(
@@ -1469,13 +1500,20 @@ class _DisplayLokasiPageState extends State<DisplayLokasiPage>
               _groupHeader('Sumber & Detail Lokasi', accentColor: green),
               sectionTitle('Sumber Lokasi', Icons.my_location_outlined),
               const SizedBox(height: 8),
-              switchTileSimple(
-                'Lokasi Otomatis (GPS)',
-                'Gunakan GPS perangkat',
-                Icons.gps_fixed,
-                loc.useAutoLocation,
-                (v) => context.read<LocationProvider>().setAutoLocation(v),
-              ),
+              if (DeviceProfile.isTv)
+                infoBox(
+                  'TV tidak memiliki GPS. Pilih kota dari daftar, cari nama '
+                  'lokasi, atau isi koordinat masjid secara manual.',
+                  Colors.blue,
+                )
+              else
+                switchTileSimple(
+                  'Lokasi Otomatis (GPS)',
+                  'Gunakan GPS perangkat',
+                  Icons.gps_fixed,
+                  loc.useAutoLocation,
+                  (v) => context.read<LocationProvider>().setAutoLocation(v),
+                ),
               switchTileSimple(
                 'Pilih dari Daftar Kota',
                 'Pilih kota dari daftar bawaan',
@@ -1582,6 +1620,11 @@ class _DisplayLokasiPageState extends State<DisplayLokasiPage>
   }
 
   Widget _buildMapSection(LocationProvider location) {
+    // TV: peta Google Maps tidak bisa dioperasikan dengan remote (fokus D-pad
+    // terjebak di dalam peta). Cukup kotak pencarian lokasi.
+    if (DeviceProfile.isTv) {
+      return LocationSearchBox(onSearchComplete: () {});
+    }
     if (!location.ready) {
       return Container(
         height: 200,
@@ -1770,140 +1813,143 @@ class _DisplayLokasiPageState extends State<DisplayLokasiPage>
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: double.infinity,
-            color: green,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: const Text('Pilih Kota',
-                style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white)),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (v) => setState(() => _searchQuery = v),
-              style: const TextStyle(
-                  fontFamily: 'Poppins', fontSize: 12, color: Colors.black87),
-              decoration: InputDecoration(
-                hintText: 'Cari kota atau provinsi...',
-                hintStyle: const TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 12,
-                    color: Color(0xFFAAAAAA)),
-                prefixIcon: const Icon(Icons.search,
-                    color: Color(0xFF888888), size: 16),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close,
-                            size: 14, color: Color(0xFF888888)),
-                        onPressed: () => setState(() {
-                          _searchController.clear();
-                          _searchQuery = '';
-                        }),
-                      )
-                    : null,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                filled: true,
-                fillColor: const Color(0xFFF5F5F5),
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
-                enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
-                focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: BorderSide(color: green, width: 1.5)),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              color: green,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: const Text('Pilih Kota',
+                  style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+              child: TextField(
+                controller: _searchController,
+                onChanged: (v) => setState(() => _searchQuery = v),
+                style: const TextStyle(
+                    fontFamily: 'Poppins', fontSize: 12, color: Colors.black87),
+                decoration: InputDecoration(
+                  hintText: 'Cari kota atau provinsi...',
+                  hintStyle: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12,
+                      color: Color(0xFFAAAAAA)),
+                  prefixIcon: const Icon(Icons.search,
+                      color: Color(0xFF888888), size: 16),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close,
+                              size: 14, color: Color(0xFF888888)),
+                          onPressed: () => setState(() {
+                            _searchController.clear();
+                            _searchQuery = '';
+                          }),
+                        )
+                      : null,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                  filled: true,
+                  fillColor: const Color(0xFFF5F5F5),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
+                  focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: BorderSide(color: green, width: 1.5)),
+                ),
               ),
             ),
-          ),
-          const Divider(height: 1, color: Color(0xFFE0E0E0)),
-          SizedBox(
-            height: 180,
-            child: filtered.isEmpty
-                ? const Center(
-                    child: Text('Kota tidak ditemukan',
-                        style: TextStyle(
-                            fontFamily: 'Poppins',
-                            fontSize: 12,
-                            color: Color(0xFFAAAAAA))))
-                : ListView.builder(
-                    padding: EdgeInsets.zero,
-                    physics: const ClampingScrollPhysics(),
-                    itemCount: filtered.length,
-                    itemBuilder: (_, i) {
-                      final kota = filtered[i];
-                      final terpilih = loc.selectedKotaNama == kota.nama;
-                      return InkWell(
-                        onTap: () => context
-                            .read<LocationProvider>()
-                            .setKotaDariList(kota),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: terpilih
-                                ? const Color(0xFFE8F5E9)
-                                : Colors.white,
-                            border: const Border(
-                                bottom: BorderSide(color: Color(0xFFEEEEEE))),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 8),
-                          child: Row(children: [
-                            Container(
-                              width: 14,
-                              height: 14,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                    color: terpilih
-                                        ? green
-                                        : const Color(0xFFAAAAAA),
-                                    width: 2),
-                                color: terpilih ? green : Colors.transparent,
+            const Divider(height: 1, color: Color(0xFFE0E0E0)),
+            SizedBox(
+              height: 180,
+              child: filtered.isEmpty
+                  ? const Center(
+                      child: Text('Kota tidak ditemukan',
+                          style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 12,
+                              color: Color(0xFFAAAAAA))))
+                  : ListView.builder(
+                      padding: EdgeInsets.zero,
+                      physics: const ClampingScrollPhysics(),
+                      itemCount: filtered.length,
+                      itemBuilder: (_, i) {
+                        final kota = filtered[i];
+                        final terpilih = loc.selectedKotaNama == kota.nama;
+                        return InkWell(
+                          onTap: () => context
+                              .read<LocationProvider>()
+                              .setKotaDariList(kota),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: terpilih
+                                  ? const Color(0xFFE8F5E9)
+                                  : Colors.transparent,
+                              border: const Border(
+                                  bottom: BorderSide(color: Color(0xFFEEEEEE))),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            child: Row(children: [
+                              Container(
+                                width: 14,
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                      color: terpilih
+                                          ? green
+                                          : const Color(0xFFAAAAAA),
+                                      width: 2),
+                                  color: terpilih ? green : Colors.transparent,
+                                ),
+                                child: terpilih
+                                    ? const Center(
+                                        child: CircleAvatar(
+                                            radius: 2.5,
+                                            backgroundColor: Colors.white))
+                                    : null,
                               ),
-                              child: terpilih
-                                  ? const Center(
-                                      child: CircleAvatar(
-                                          radius: 2.5,
-                                          backgroundColor: Colors.white))
-                                  : null,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(kota.displayName,
-                                  style: TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontSize: 12,
-                                    fontWeight: terpilih
-                                        ? FontWeight.w600
-                                        : FontWeight.normal,
-                                    color: terpilih
-                                        ? Colors.black87
-                                        : const Color(0xFF555555),
-                                  )),
-                            ),
-                            Text(
-                              '${kota.elevation.toStringAsFixed(0)} mdpl',
-                              style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 10,
-                                  color: Color(0xFFAAAAAA)),
-                            ),
-                          ]),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(kota.displayName,
+                                    style: TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontSize: 12,
+                                      fontWeight: terpilih
+                                          ? FontWeight.w600
+                                          : FontWeight.normal,
+                                      color: terpilih
+                                          ? Colors.black87
+                                          : const Color(0xFF555555),
+                                    )),
+                              ),
+                              Text(
+                                '${kota.elevation.toStringAsFixed(0)} mdpl',
+                                style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 10,
+                                    color: Color(0xFFAAAAAA)),
+                              ),
+                            ]),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1953,7 +1999,12 @@ class _DisplayLokasiPageState extends State<DisplayLokasiPage>
         ],
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Column(children: children),
+      // Material transparan: highlight fokus remote & ripple InkWell
+      // digambar di atas latar putih, bukan tertutup olehnya.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(children: children),
+      ),
     );
   }
 

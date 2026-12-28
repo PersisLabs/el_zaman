@@ -18,6 +18,25 @@ enum RunningTextSpeed { lambat, normal, cepat }
 
 enum DisplayLayoutTemplate { klasik, sidebarJam }
 
+/// Margin aman (overscan) layar display di Android TV. TV lama memotong
+/// tepi gambar sekitar 5%. Urutan disimpan sebagai index — tambah di akhir.
+enum TvOverscan { tanpa, kecil, standar }
+
+extension TvOverscanExt on TvOverscan {
+  /// Fraksi lebar/tinggi layar yang dikosongkan di setiap sisi.
+  double get fraction => switch (this) {
+        TvOverscan.tanpa => 0,
+        TvOverscan.kecil => 0.025,
+        TvOverscan.standar => 0.05,
+      };
+
+  String get label => switch (this) {
+        TvOverscan.tanpa => 'Tanpa',
+        TvOverscan.kecil => 'Kecil (2,5%)',
+        TvOverscan.standar => 'Standar (5%)',
+      };
+}
+
 extension DisplayLayoutTemplateExt on DisplayLayoutTemplate {
   String get label => switch (this) {
         DisplayLayoutTemplate.klasik => 'Klasik',
@@ -283,6 +302,7 @@ class DisplayConfig {
   final bool runningTextAktif;
   final List<RunningTextItem> runningTextItems;
   final RunningTextSpeed runningTextSpeed;
+  final TvOverscan tvOverscan;
   final Color runningTextColor;
   final Color runningTextBgColor;
   final DisplayLayoutTemplate layoutTemplate;
@@ -339,6 +359,7 @@ class DisplayConfig {
     this.runningTextAktif = true,
     this.runningTextItems = const [],
     this.runningTextSpeed = RunningTextSpeed.normal,
+    this.tvOverscan = TvOverscan.kecil,
     this.runningTextColor = Colors.white,
     this.runningTextBgColor = const Color(0xFF0D3B1F),
     this.layoutTemplate = DisplayLayoutTemplate.klasik,
@@ -369,6 +390,7 @@ class DisplayConfig {
     bool? runningTextAktif,
     List<RunningTextItem>? runningTextItems,
     RunningTextSpeed? runningTextSpeed,
+    TvOverscan? tvOverscan,
     Color? runningTextColor,
     Color? runningTextBgColor,
     DisplayLayoutTemplate? layoutTemplate,
@@ -398,6 +420,7 @@ class DisplayConfig {
         runningTextAktif: runningTextAktif ?? this.runningTextAktif,
         runningTextItems: runningTextItems ?? this.runningTextItems,
         runningTextSpeed: runningTextSpeed ?? this.runningTextSpeed,
+        tvOverscan: tvOverscan ?? this.tvOverscan,
         runningTextColor: runningTextColor ?? this.runningTextColor,
         runningTextBgColor: runningTextBgColor ?? this.runningTextBgColor,
         layoutTemplate: layoutTemplate ?? this.layoutTemplate,
@@ -429,6 +452,7 @@ class DisplayConfig {
         'runningTextAktif': runningTextAktif,
         'runningTextItems': runningTextItems.map((e) => e.toJson()).toList(),
         'runningTextSpeed': runningTextSpeed.index,
+        'tvOverscan': tvOverscan.index,
         'runningTextColor': runningTextColor.toARGB32(),
         'runningTextBgColor': runningTextBgColor.toARGB32(),
         'layoutTemplate': layoutTemplate.index,
@@ -462,6 +486,8 @@ class DisplayConfig {
             .toList(),
         runningTextSpeed:
             RunningTextSpeed.values[j['runningTextSpeed'] as int? ?? 1],
+        tvOverscan: TvOverscan.values[((j['tvOverscan'] as int?) ?? 1)
+            .clamp(0, TvOverscan.values.length - 1)],
         runningTextColor: Color(j['runningTextColor'] as int? ?? 0xFFFFFFFF),
         runningTextBgColor:
             Color(j['runningTextBgColor'] as int? ?? 0xFF0D3B1F),

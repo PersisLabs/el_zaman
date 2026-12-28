@@ -129,8 +129,15 @@ dioperasikan dengan remote D-pad, layar tidak mati/screensaver selama aplikasi t
 orientasi dikunci landscape.
 
 **Remote:** di layar jadwal, tekan **OK** (atau Enter/Menu) untuk membuka pengaturan. Di
-halaman pengaturan, pindah dengan tombol arah dan pilih dengan OK. Lokasi masjid diatur
-manual lewat **Lokasi** (TV tidak punya GPS).
+halaman pengaturan, pindah dengan tombol arah dan pilih dengan OK.
+
+**Lokasi:** TV tidak punya GPS, jadi di TV GPS tidak dijalankan dan sumber lokasi bawaannya
+**daftar kota**. Atur di **Lokasi**: pilih kota, cari nama lokasi, atau isi koordinat masjid
+secara manual. Peta Google Maps disembunyikan di TV karena tidak bisa dioperasikan dengan remote.
+
+**Margin layar:** TV lama memotong tepi gambar (overscan). Di **Tampilan → Margin Layar TV**
+pilih *Tanpa*, *Kecil (2,5%)* (bawaan), atau *Standar (5%)* sampai jam dan tepi jadwal
+terlihat utuh.
 
 **Pemasangan pertama** (dengan `adb` lewat jaringan; aktifkan *Developer options* →
 *USB/Network debugging* di TV):
