@@ -18,7 +18,7 @@ import 'services/display_prefs.dart';
 const Color _brandGreenDark = Color(0xFF0F3D24);
 const Color _brandGreen = Color(0xFF1A5C30);
 const Color _brandGreenLight = Color(0xFF2E7D45);
-const Color _brandGold = Color(0xFFE0B23C);
+const Color _brandGold = Color(0xFFC9A54C);
 const Color _brandCream = Color(0xFFF8F5EE);
 
 // ═══════════════════════════════════════════════════════════════════
@@ -174,21 +174,18 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
           label: 'Tampilan',
           description: 'Orientasi layar, background, dan tema warna',
           icon: Icons.palette_outlined,
-          gradient: const [Color(0xFFB983F2), Color(0xFF7B3FF2)],
           onTap: () => _openCategory((cfg) => DisplayTampilanPage(config: cfg)),
         ),
         _GridCategory(
           label: 'Konten',
           description: 'Panel info, durasi slide, dan panel konten',
           icon: Icons.widgets_outlined,
-          gradient: const [Color(0xFF64B5F6), Color(0xFF1565C0)],
           onTap: () => _openCategory((cfg) => DisplayKontenPage(config: cfg)),
         ),
         _GridCategory(
           label: 'Teks Berjalan',
           description: 'Pengumuman berjalan di bagian bawah layar',
           icon: Icons.text_fields,
-          gradient: const [Color(0xFFFFB74D), Color(0xFFE65100)],
           onTap: () =>
               _openCategory((cfg) => DisplayRunningTextPage(config: cfg)),
         ),
@@ -196,14 +193,12 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
           label: 'Lokasi',
           description: 'Koordinat, zona waktu, dan elevasi masjid',
           icon: Icons.location_on_outlined,
-          gradient: const [Color(0xFF66BB6A), _brandGreen],
           onTap: () => _openCategory((cfg) => DisplayLokasiPage(config: cfg)),
         ),
         _GridCategory(
           label: 'Salat',
           description: 'Versi waktu Salat, ihtiyath, kalender & kiblat',
           icon: Icons.tune_outlined,
-          gradient: const [Color(0xFF9575CD), Color(0xFF512DA8)],
           onTap: () => _openCategory((cfg) => DisplaySalatPage(config: cfg)),
         ),
       ];
@@ -236,11 +231,30 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final c in _categories) ...[
-                    _CategoryListTile(category: c),
-                    const SizedBox(height: 10),
-                  ],
-                  const SizedBox(height: 8),
+                  // Satu kelompok berbingkai emas tipis, bukan lima kartu
+                  // terpisah — lebih tenang dan mudah dipindai.
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border:
+                          Border.all(color: _brandGold.withValues(alpha: 0.35)),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(children: [
+                      for (final (i, c) in _categories.indexed) ...[
+                        if (i > 0)
+                          Divider(
+                            height: 1,
+                            thickness: 1,
+                            indent: 68,
+                            color: _brandGold.withValues(alpha: 0.18),
+                          ),
+                        _CategoryListTile(category: c),
+                      ],
+                    ]),
+                  ),
+                  const SizedBox(height: 20),
                   _buildSaveButton(),
                 ],
               ),
@@ -361,9 +375,9 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
                                 TextSpan(
                                   text: 'el-',
                                   style: TextStyle(
-                                    fontFamily: 'ElMessiri',
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w800,
+                                    fontFamily: 'Amiri',
+                                    fontSize: 34,
+                                    fontWeight: FontWeight.w700,
                                     color: _brandGold,
                                     letterSpacing: 1,
                                   ),
@@ -371,9 +385,9 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
                                 TextSpan(
                                   text: 'Zaman',
                                   style: TextStyle(
-                                    fontFamily: 'ElMessiri',
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w800,
+                                    fontFamily: 'Amiri',
+                                    fontSize: 34,
+                                    fontWeight: FontWeight.w700,
                                     color: Colors.white,
                                     letterSpacing: 1,
                                   ),
@@ -386,10 +400,8 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
                             'Smart and Modern Islamic Timekeeping',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 11.5,
-                              fontStyle: FontStyle.italic,
-                              fontWeight: FontWeight.w500,
+                              fontFamily: 'Amiri',
+                              fontSize: 15,
                               color: Colors.white.withValues(alpha: 0.85),
                               letterSpacing: 0.3,
                             ),
@@ -419,7 +431,7 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.location_on, color: Colors.redAccent, size: 16),
+            const Icon(Icons.location_on_outlined, color: _brandGold, size: 16),
             const SizedBox(width: 4),
             Flexible(
               child: Text(
@@ -481,26 +493,28 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
       child: ElevatedButton(
         onPressed: _saving ? null : _save,
         style: ElevatedButton.styleFrom(
-          backgroundColor: _brandGold,
-          foregroundColor: _brandGreenDark,
+          backgroundColor: _brandGreenDark,
+          foregroundColor: _brandCream,
           elevation: 0,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: _brandGold, width: 1),
+          ),
         ),
         child: _saving
             ? const SizedBox(
                 width: 22,
                 height: 22,
                 child: CircularProgressIndicator(
-                    strokeWidth: 2.4, color: _brandGreenDark),
+                    strokeWidth: 2.4, color: _brandGold),
               )
             : const Text(
-                'SIMPAN',
+                'Simpan pengaturan',
                 style: TextStyle(
                   fontFamily: 'Poppins',
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                  letterSpacing: 0.5,
+                  fontWeight: FontWeight.w500,
+                  fontSize: 15,
+                  letterSpacing: 0.3,
                 ),
               ),
       ),
@@ -550,14 +564,12 @@ class _GridCategory {
   final String label;
   final String description;
   final IconData icon;
-  final List<Color> gradient;
   final VoidCallback onTap;
 
   _GridCategory({
     required this.label,
     required this.description,
     required this.icon,
-    required this.gradient,
     required this.onTap,
   });
 }
@@ -574,36 +586,23 @@ class _CategoryListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: category.onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.black.withValues(alpha: 0.04)),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 8,
-                offset: const Offset(0, 2)),
-          ],
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
+            // Ikon seragam: lingkaran zamrud dengan ikon emas.
             Container(
               width: 40,
               height: 40,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: category.gradient,
-                ),
+                color: _brandGreenDark,
+                border: Border.all(
+                    color: _brandGold.withValues(alpha: 0.6), width: 1),
               ),
-              child: Icon(category.icon, color: Colors.white, size: 18),
+              child: Icon(category.icon, color: _brandGold, size: 19),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -611,14 +610,14 @@ class _CategoryListTile extends StatelessWidget {
                 children: [
                   Text(
                     category.label,
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 13,
+                    style: const TextStyle(
+                      fontFamily: 'Amiri',
+                      fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: _brandGreen.withValues(alpha: 0.7),
+                      height: 1.2,
+                      color: _brandGreenDark,
                     ),
                   ),
-                  const SizedBox(height: 1),
                   Text(
                     category.description,
                     maxLines: 1,
@@ -626,7 +625,7 @@ class _CategoryListTile extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 11,
-                      color: Colors.grey.shade500,
+                      color: _brandGreenDark.withValues(alpha: 0.55),
                     ),
                   ),
                 ],
@@ -634,7 +633,7 @@ class _CategoryListTile extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Icon(Icons.chevron_right_rounded,
-                color: Colors.grey.shade400, size: 20),
+                color: _brandGold.withValues(alpha: 0.8), size: 22),
           ],
         ),
       ),

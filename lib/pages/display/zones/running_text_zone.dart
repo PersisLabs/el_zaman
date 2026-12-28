@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/display_config.dart';
+import '../widgets/ornaments.dart';
 import 'dart:async';
 
 class RunningTextZone extends StatefulWidget {
@@ -28,7 +29,7 @@ class _RunningTextZoneState extends State<RunningTextZone> {
         .map((e) => e.teks)
         .toList();
     if (items.isEmpty) return 'PERSIS TIMES — Hisab Hakiki';
-    return items.join('     ✦     ');
+    return items.join('     ۞     ');
   }
 
   @override
@@ -72,8 +73,14 @@ class _RunningTextZoneState extends State<RunningTextZone> {
     final txCol = widget.config.runningTextColor;
 
     return Container(
-      height: 34,
-      color: bgCol,
+      height: 38,
+      decoration: BoxDecoration(
+        color: bgCol,
+        border: Border(
+          top: BorderSide(
+              color: Iluminasi.gold.withValues(alpha: 0.6), width: 1),
+        ),
+      ),
       child: SingleChildScrollView(
         controller: _ctrl,
         scrollDirection: Axis.horizontal,
@@ -85,10 +92,10 @@ class _RunningTextZoneState extends State<RunningTextZone> {
             Text(
               text,
               style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 13,
+                fontFamily: Iluminasi.serif,
+                fontSize: 18,
+                height: 1.3,
                 color: txCol,
-                fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(width: 80),

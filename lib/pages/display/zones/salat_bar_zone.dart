@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/display_config.dart';
+import '../widgets/ornaments.dart';
 
 class SalatBarZone extends StatelessWidget {
   final List<Map<String, dynamic>> waktuSalat;
@@ -77,88 +78,172 @@ class SalatBarZone extends StatelessWidget {
     }).toList();
   }
 
+  /// Tinggi bar — dipakai template untuk memposisikan NextSalatBadge.
+  static double heightFor({required bool compact}) => compact ? 74 : 92;
+
   @override
   Widget build(BuildContext context) {
-    final gold = DisplayThemeModeExt.gold;
     final th = config.theme;
     final items = _filteredSalat;
-    final height = compact ? 56.0 : 68.0;
-
+    final height = heightFor(compact: compact);
     final aktifMap = _computeAktifMap();
 
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.6),
-        border: Border(
-          top: BorderSide(color: gold.withValues(alpha: 0.3), width: 1),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.black.withValues(alpha: 0.35),
+            Colors.black.withValues(alpha: 0.65),
+          ],
         ),
       ),
-      child: items.isEmpty
-          ? const SizedBox.shrink()
-          : Row(
-              children: items.asMap().entries.map((entry) {
-                final i = entry.key;
-                final w = entry.value;
-                final originalIndex = waktuSalat.indexOf(w);
-                final aktif = aktifMap[originalIndex] ?? false;
-                final nama = w['nama'] as String;
-                final jam = w['jam'] as String;
-
-                return Expanded(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 400),
-                    decoration: BoxDecoration(
-                      color: aktif
-                          ? th.activeColor.withValues(alpha: 0.25)
-                          : Colors.transparent,
-                      border: Border(
-                        left: i > 0
-                            ? BorderSide(
-                                color: Colors.white.withValues(alpha: 0.08),
-                                width: 1,
-                              )
-                            : BorderSide.none,
-                        bottom: aktif
-                            ? BorderSide(color: th.activeColor, width: 3)
-                            : BorderSide.none,
+      child: Column(children: [
+        GoldRule(star: false, color: Iluminasi.gold.withValues(alpha: 0.7)),
+        Expanded(
+          child: items.isEmpty
+              ? const SizedBox.shrink()
+              : Row(
+                  children: [
+                    for (final (i, w) in items.indexed) ...[
+                      if (i > 0)
+                        Padding(
+                          padding:
+                              EdgeInsets.symmetric(vertical: compact ? 10 : 14),
+                          child: GoldRuleVertical(
+                            color: Iluminasi.gold.withValues(alpha: 0.35),
+                          ),
+                        ),
+                      Expanded(
+                        child: _SalatCell(
+                          nama: w['nama'] as String,
+                          jam: w['jam'] as String,
+                          aktif: aktifMap[waktuSalat.indexOf(w)] ?? false,
+                          accent: th.activeColor,
+                          compact: compact,
+                        ),
                       ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          nama,
-                          style: TextStyle(
-                            fontFamily: 'Poppins',
-                            fontSize: compact ? 9 : 10,
-                            fontWeight:
-                                aktif ? FontWeight.w700 : FontWeight.w400,
-                            color: aktif
-                                ? th.activeColor
-                                : DisplayThemeModeExt.white54,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          jam,
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: compact ? 16 : 20,
-                            fontWeight: FontWeight.bold,
-                            color: aktif
-                                ? Colors.white
-                                : DisplayThemeModeExt.white70,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
+                    ],
+                  ],
+                ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _SalatCell extends StatelessWidget {
+  final String nama;
+  final String jam;
+  final bool aktif;
+  final Color accent;
+  final bool compact;
+
+  const _SalatCell({
+    required this.nama,
+    required this.jam,
+    required this.aktif,
+    required this.accent,
+    required this.compact,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final arab = Iluminasi.arabOf(nama);
+
+    final content = Padding(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 2 : 6),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (arab != null)
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                arab,
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                  fontFamily: Iluminasi.serif,
+                  fontSize: compact ? 14 : 18,
+                  height: 1.25,
+                  color:
+                      aktif ? accent : Iluminasi.gold.withValues(alpha: 0.75),
+                ),
+              ),
             ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              nama,
+              style: TextStyle(
+                fontFamily: Iluminasi.sans,
+                fontSize: compact ? 8.5 : 10,
+                letterSpacing: 0.6,
+                fontWeight: aktif ? FontWeight.w500 : FontWeight.w400,
+                color: aktif ? Iluminasi.ivory : Iluminasi.ivoryFaint,
+              ),
+            ),
+          ),
+          SizedBox(height: compact ? 1 : 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              jam,
+              style: TextStyle(
+                fontFamily: Iluminasi.serif,
+                fontSize: compact ? 21 : 28,
+                fontWeight: FontWeight.w700,
+                height: 1.05,
+                color: aktif ? Iluminasi.ivory : Iluminasi.ivoryMuted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 500),
+      decoration: BoxDecoration(
+        gradient: aktif
+            ? RadialGradient(
+                center: const Alignment(0, -0.2),
+                radius: 1.1,
+                colors: [
+                  accent.withValues(alpha: 0.22),
+                  accent.withValues(alpha: 0.0),
+                ],
+              )
+            : null,
+      ),
+      child: aktif
+          ? Stack(clipBehavior: Clip.none, children: [
+              Positioned.fill(child: content),
+              // Garis emas atas & bawah + bintang penanda waktu aktif.
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                child: GoldRule(star: false, color: accent, thickness: 2),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: GoldRule(star: false, color: accent, thickness: 2),
+              ),
+              Positioned(
+                top: compact ? -4 : -5,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: KhatamStar(size: compact ? 9 : 11, color: accent),
+                ),
+              ),
+            ])
+          : content,
     );
   }
 }
@@ -258,48 +343,59 @@ class NextSalatBadge extends StatelessWidget {
     final next = _nextSalat;
     if (next == null) return const SizedBox.shrink();
 
-    final gold = DisplayThemeModeExt.gold;
     final activeColor = forceAccentColor ?? config.theme.activeColor;
+    final fs = compact ? 11.0 : 13.0;
 
-    return Container(
+    return IlluminatedFrame(
+      radius: 22,
+      corners: false,
+      color: Iluminasi.gold,
+      fill: Colors.black.withValues(alpha: 0.72),
       padding: EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: compact ? 4 : 6,
+        horizontal: compact ? 12 : 16,
+        vertical: compact ? 5 : 7,
       ),
-      decoration: BoxDecoration(
-        // ── Opacity diturunkan (dari 0.6) — supaya badge tidak jadi ──
-        // blok hitam pekat di atas latar header yang sekarang berwarna,
-        // lebih menyatu tapi tetap terbaca kontras.
-        color: Colors.black.withValues(alpha: 0.60),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: gold.withValues(alpha: 0.3)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          KhatamStar(size: compact ? 7 : 9, color: activeColor),
+          const SizedBox(width: 8),
+          Text(
+            'Menjelang ',
+            style: TextStyle(
+              fontFamily: Iluminasi.sans,
+              fontSize: fs - 1,
+              color: Iluminasi.ivoryMuted,
+            ),
+          ),
+          Text(
+            next.nama,
+            style: TextStyle(
+              fontFamily: Iluminasi.serif,
+              fontSize: fs + 3,
+              fontWeight: FontWeight.w700,
+              color: Iluminasi.ivory,
+              height: 1.1,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(width: 10),
+          FixedDigits(
+            _fmtSisa(next.sisa),
+            style: TextStyle(
+              fontFamily: Iluminasi.serif,
+              fontSize: fs + 3,
+              fontWeight: FontWeight.w700,
+              color: activeColor,
+              height: 1.1,
+            ),
+            digitWidth: 0.56,
+            separatorWidth: 0.28,
+          ),
+        ],
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.access_time_outlined,
-            color: activeColor, size: compact ? 12 : 13),
-        const SizedBox(width: 6),
-        Text(
-          'Menjelang ${next.nama}',
-          style: TextStyle(
-            fontFamily: 'Poppins',
-            fontSize: compact ? 10 : 11,
-            color: Colors.white.withValues(alpha: 0.9),
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        const SizedBox(width: 8),
-        Text(
-          _fmtSisa(next.sisa),
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: compact ? 11 : 13,
-            fontWeight: FontWeight.bold,
-            color: activeColor,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ]),
     );
   }
 }

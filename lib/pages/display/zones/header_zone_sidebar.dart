@@ -10,6 +10,7 @@
 
 import 'package:flutter/material.dart';
 import '../models/display_config.dart';
+import '../widgets/ornaments.dart';
 
 class HeaderZoneSidebar extends StatelessWidget {
   final DateTime now;
@@ -39,11 +40,11 @@ class HeaderZoneSidebar extends StatelessWidget {
     this.nextSalatBadge,
   });
 
-  static const _dateBarGreenLight = Color(0xFF23604D);
-  static const _dateBarGreenDark = Color(0xFF0D2820);
+  static const _dateBarGreenLight = Color(0xFF1E5240);
+  static const _dateBarGreenDark = Color(0xFF0A271D);
   static const _headerHPad = 20.0;
-  static const _namaBoxCream = Color(0xFFE3C16F);
-  static const _namaBoxTextDark = Color(0xFF3B2A0E);
+  static const _namaBoxCream = Color(0xFFF3E6C4);
+  static const _namaBoxTextDark = Color(0xFF2E2310);
 
   static const _namaHari = [
     'Senin',
@@ -113,9 +114,13 @@ class HeaderZoneSidebar extends StatelessWidget {
             vertical: 10,
           ),
           decoration: BoxDecoration(
-            color: _namaBoxCream,
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFFBF4E2), _namaBoxCream],
+            ),
             border: Border(
-              bottom: BorderSide(color: gold.withValues(alpha: 0.5), width: 1),
+              bottom: BorderSide(color: gold, width: 1.5),
             ),
           ),
           child: Row(
@@ -138,11 +143,11 @@ class HeaderZoneSidebar extends StatelessWidget {
                   Text(
                     config.namaMasjid,
                     style: TextStyle(
-                      fontFamily: 'ElMessiri',
-                      fontSize: 22,
+                      fontFamily: Iluminasi.serif,
+                      fontSize: 26,
                       fontWeight: FontWeight.bold,
                       color: _namaBoxTextDark,
-                      height: 1.1,
+                      height: 1.15,
                     ),
                     textAlign: TextAlign.right,
                     maxLines: 1,
@@ -195,7 +200,7 @@ class HeaderZoneSidebar extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Icon(Icons.circle, size: 6, color: gold),
+              KhatamStar(size: 9, color: gold),
               const SizedBox(width: 8),
               Flexible(
                 child: Text.rich(
@@ -203,23 +208,25 @@ class HeaderZoneSidebar extends StatelessWidget {
                     TextSpan(
                       text: _tanggalM,
                       style: const TextStyle(
-                        fontFamily: 'Poppins',
+                        fontFamily: Iluminasi.sans,
                         fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                        color: Iluminasi.ivory,
                       ),
                     ),
                     if (tanggalHijriah.isNotEmpty) ...[
-                      const TextSpan(text: '  |  '),
+                      TextSpan(
+                        text: '   ',
+                        style: TextStyle(color: gold),
+                      ),
                       TextSpan(
                         text: tanggalHijriah.contains('|')
                             ? tanggalHijriah.split('|').last.trim()
                             : tanggalHijriah,
-                        style: TextStyle(
-                          fontFamily: 'Poppins',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: gold,
+                        style: const TextStyle(
+                          fontFamily: Iluminasi.serif,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Iluminasi.goldLight,
                         ),
                       ),
                     ],
@@ -229,22 +236,22 @@ class HeaderZoneSidebar extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 18),
-              Container(
-                width: 1,
-                height: 16,
-                color: Colors.white.withValues(alpha: 0.25),
+              SizedBox(
+                height: 18,
+                child: GoldRuleVertical(color: gold.withValues(alpha: 0.6)),
               ),
               const SizedBox(width: 18),
-              Text(
+              FixedDigits(
                 _jam,
                 style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 20,
+                  fontFamily: Iluminasi.serif,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                  letterSpacing: 1,
-                  fontFeatures: [FontFeature.tabularFigures()],
+                  color: Iluminasi.ivory,
+                  height: 1.0,
                 ),
+                digitWidth: 0.56,
+                separatorWidth: 0.28,
               ),
             ],
           ),

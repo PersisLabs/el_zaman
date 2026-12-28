@@ -29,6 +29,7 @@ import '../home_page/tabs/edit_field_page.dart';
 import '../home_page/tabs/dms_picker_page.dart';
 import 'models/display_config.dart';
 import 'display_settings_shared.dart';
+import 'widgets/ornaments.dart';
 
 // ══════════════════════════════════════════════════════════════════
 // HELPER GROUPING — dipakai di semua halaman di bawah supaya tiap
@@ -48,22 +49,16 @@ Widget _groupHeader(String title,
       children: [
         Row(
           children: [
-            Container(
-              width: 4,
-              height: 18,
-              decoration: BoxDecoration(
-                color: accentColor,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(width: 8),
+            const KhatamStar(size: 12, color: kDisplaySettingsGold),
+            const SizedBox(width: 10),
             Text(
               title,
-              style: const TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 15,
+              style: TextStyle(
+                fontFamily: 'Amiri',
+                fontSize: 23,
                 fontWeight: FontWeight.bold,
-                color: Colors.black87,
+                height: 1.2,
+                color: accentColor,
               ),
             ),
           ],
@@ -71,7 +66,7 @@ Widget _groupHeader(String title,
         if (subtitle != null) ...[
           const SizedBox(height: 4),
           Padding(
-            padding: const EdgeInsets.only(left: 12),
+            padding: const EdgeInsets.only(left: 22),
             child: Text(
               subtitle,
               style: TextStyle(
@@ -88,8 +83,11 @@ Widget _groupHeader(String title,
 }
 
 Widget _groupDivider() => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 22),
-      child: Divider(height: 1, thickness: 1, color: Colors.grey.shade200),
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: GoldRule(
+        starSize: 8,
+        color: kDisplaySettingsGold.withValues(alpha: 0.55),
+      ),
     );
 
 // ══════════════════════════════════════════════════════════════════

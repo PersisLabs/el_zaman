@@ -38,7 +38,7 @@ class _ClockPainter extends CustomPainter {
   // ── Warna khusus jarum — jam & menit sengaja BEDA warna. ──
   // Jarum jam: MERAH MARUN (sebelumnya coklat tua/nyaris hitam).
   // Jarum menit: gold/krem hangat, beda jelas dari jarum jam.
-  static const _hourHandColor = Color(0xFF800000); // merah marun
+  static const _hourHandColor = Color(0xFFF5EEDC); // gading
   static const _minuteHandColor = Color(0xFFE0B463);
   // Warna tick/angka — krem hangat (bukan putih polos) supaya
   // senada dengan tema kayu.
@@ -115,7 +115,7 @@ class _ClockPainter extends CustomPainter {
             color: _creamText.withValues(alpha: 0.9),
             fontSize: radius * 0.16,
             fontWeight: FontWeight.bold,
-            fontFamily: 'Inter',
+            fontFamily: 'Amiri',
           ),
         ),
         textDirection: TextDirection.ltr,
