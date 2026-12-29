@@ -167,13 +167,14 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
         return;
       }
       final nextIndex = (_index + 1) % segar.length;
+      // Maju ke berita berikutnya SETELAH slide berita selesai tampil,
+      // supaya putaran pertama dimulai dari berita paling baru.
+      final tadiBerita = _index < _slides.length &&
+          _slides[_index].type == ContentSlideType.berita;
       setState(() {
+        if (tadiBerita && _berita.isNotEmpty) _beritaIdx++;
         _slides = segar;
         _index = nextIndex;
-        if (segar[nextIndex].type == ContentSlideType.berita &&
-            _berita.isNotEmpty) {
-          _beritaIdx++;
-        }
       });
       if (nextIndex == 0) {
         widget.onCycleComplete?.call();
@@ -189,7 +190,7 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
     final api = PersisBeritaService.instance;
     if (api.aktif) {
       // Dipanggil tiap rebuild (tiap detik) → batasi pengecekan; service
-      // sendiri menyegarkan dari server paling sering tiap 3 jam.
+      // sendiri menyegarkan dari server paling sering tiap 1 jam.
       final now = DateTime.now();
       if (_beritaDicek != null &&
           now.difference(_beritaDicek!) < const Duration(minutes: 10)) {
@@ -199,7 +200,14 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
       final daftar = await api.ambil();
       if (!mounted) return;
       if (daftar.isNotEmpty) {
-        if (!identical(daftar, _berita)) setState(() => _berita = daftar);
+        if (!identical(daftar, _berita)) {
+          // Ada berita baru → mulai lagi dari yang paling baru.
+          final adaBaru = daftar.first.id != _berita.firstOrNull?.id;
+          setState(() {
+            _berita = daftar;
+            if (adaBaru) _beritaIdx = 0;
+          });
+        }
         return;
       }
       // API gagal & belum ada cache → cadangan: screenshot beranda.

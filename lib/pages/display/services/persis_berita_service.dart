@@ -154,7 +154,7 @@ class PersisBeritaService {
   static final PersisBeritaService instance = PersisBeritaService._();
 
   static const _base = 'https://persis.or.id/api/berita';
-  static const _umurCache = Duration(hours: 3);
+  static const _umurCache = Duration(hours: 1);
   static const _jumlah = 6;
 
   List<BeritaPersis>? _cache;
@@ -241,9 +241,9 @@ class PersisBeritaService {
       if (c != null) {
         _cache = c.$2;
       }
-      // Coba lagi lebih cepat (30 menit) daripada umur cache penuh.
+      // Coba lagi lebih cepat (15 menit) daripada umur cache penuh.
       _diambil =
-          DateTime.now().subtract(_umurCache - const Duration(minutes: 30));
+          DateTime.now().subtract(_umurCache - const Duration(minutes: 15));
       return _cache ?? const [];
     }
   }
