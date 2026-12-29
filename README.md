@@ -56,7 +56,8 @@ maupun portrait.
 - **Panel info astronomi** yang tampil bergantian: bayangan kiblat, Rashdul Qiblat, posisi
   Matahari & Bulan, info gerhana, dan hitung mundur hari besar Islam.
 - **Panel konten media**: kata mutiara, hadits/ayat Al-Qur'an, video (YouTube atau URL),
-  gambar, dan berita harian otomatis dari persis.or.id.
+  gambar, dan berita terbaru dari persis.or.id (foto, judul, ringkasan, dan kode QR ke
+  artikelnya; bergiliran tiap slide, tetap tampil dari cache saat internet putus).
 - **Teks berjalan** untuk pengumuman di bagian bawah layar.
 - **Imam & khatib**: jadwal petugas Jumat per tanggal (khatib, imam, muadzin, tema khutbah) dan
   imam salat lima waktu. Tampil sebagai slide sepekan sebelum Jumat, dan nama imam/khatib
@@ -97,6 +98,7 @@ Lalu isi nilainya:
 | `TIMEZONE_API_KEY` | [TimezoneDB](https://timezonedb.com), untuk menentukan zona waktu dari koordinat |
 | `GOOGLE_PLACES_API_KEY` | Google Places API, untuk pencarian lokasi |
 | `GOOGLE_MAPS_API_KEY` | Google Maps SDK for Android, untuk peta pemilihan lokasi masjid |
+| `PERSIS_API_TOKEN` | Token API CMS persis.or.id (`POST /api/login`) untuk slide berita. Pakai akun khusus yang hanya bisa membaca. Bila kosong, slide berita memakai tangkapan layar beranda persis.or.id |
 
 `GOOGLE_MAPS_API_KEY` dibaca oleh `android/app/build.gradle.kts` dan dimasukkan ke
 `AndroidManifest.xml` saat build.
@@ -201,7 +203,7 @@ adb shell cmd package set-home-activity <paket-launcher-bawaan>/<activity>
 
 - **Build APK** (`.github/workflows/build-apk.yml`) berjalan setiap ada push ke `main`, pull
   request, atau dijalankan manual. Workflow ini membuat `.env` dari repository secrets
-  (`TIMEZONE_API_KEY`, `GOOGLE_PLACES_API_KEY`, `GOOGLE_MAPS_API_KEY`), menyiapkan keystore
+  (`TIMEZONE_API_KEY`, `GOOGLE_PLACES_API_KEY`, `GOOGLE_MAPS_API_KEY`, `PERSIS_API_TOKEN`), menyiapkan keystore
   release dari secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`), membangun APK release, lalu
   meng-upload-nya sebagai artifact selama 14 hari. PR Dependabot tidak mendapat secrets

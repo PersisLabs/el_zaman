@@ -45,11 +45,13 @@ jobs:
           TIMEZONE_API_KEY: ${{ secrets.TIMEZONE_API_KEY }}
           GOOGLE_PLACES_API_KEY: ${{ secrets.GOOGLE_PLACES_API_KEY }}
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          PERSIS_API_TOKEN: ${{ secrets.PERSIS_API_TOKEN }}
         run: |
           {
             echo "TIMEZONE_API_KEY=${TIMEZONE_API_KEY}"
             echo "GOOGLE_PLACES_API_KEY=${GOOGLE_PLACES_API_KEY}"
             echo "GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY}"
+            echo "PERSIS_API_TOKEN=${PERSIS_API_TOKEN}"
           } > .env
 
       - name: Install dependencies

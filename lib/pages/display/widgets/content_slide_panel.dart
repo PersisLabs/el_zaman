@@ -7,10 +7,12 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 import '../models/display_config.dart';
 import 'ornaments.dart';
+import '../services/persis_berita_service.dart';
 import '../services/persis_news_capture_service.dart';
 
 class ContentSlidePanel extends StatefulWidget {
@@ -47,6 +49,12 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
 
   PersisNewsCaptureResult? _newsResult;
   bool _newsLoading = false;
+
+  // Berita dari API persis.or.id (bila PERSIS_API_TOKEN ada). Tiap kali
+  // slide berita tampil, berita berikutnya yang ditampilkan.
+  List<BeritaPersis> _berita = const [];
+  int _beritaIdx = 0;
+  DateTime? _beritaDicek;
 
   @override
   void initState() {
@@ -162,6 +170,10 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
       setState(() {
         _slides = segar;
         _index = nextIndex;
+        if (segar[nextIndex].type == ContentSlideType.berita &&
+            _berita.isNotEmpty) {
+          _beritaIdx++;
+        }
       });
       if (nextIndex == 0) {
         widget.onCycleComplete?.call();
@@ -173,6 +185,26 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
   Future<void> _maybeLoadNews() async {
     if (!widget.config.contentSlideAktif) return;
     if (!widget.config.contentSlideBeritaAktif) return;
+
+    final api = PersisBeritaService.instance;
+    if (api.aktif) {
+      // Dipanggil tiap rebuild (tiap detik) → batasi pengecekan; service
+      // sendiri menyegarkan dari server paling sering tiap 3 jam.
+      final now = DateTime.now();
+      if (_beritaDicek != null &&
+          now.difference(_beritaDicek!) < const Duration(minutes: 10)) {
+        return;
+      }
+      _beritaDicek = now;
+      final daftar = await api.ambil();
+      if (!mounted) return;
+      if (daftar.isNotEmpty) {
+        if (!identical(daftar, _berita)) setState(() => _berita = daftar);
+        return;
+      }
+      // API gagal & belum ada cache → cadangan: screenshot beranda.
+    }
+
     if (_newsLoading) return;
     setState(() => _newsLoading = true);
     final result = await PersisNewsCaptureService.instance.getTodaysCapture();
@@ -196,7 +228,9 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
         child: switch (slide.type) {
           ContentSlideType.teks => _buildTeksSlide(slide),
           ContentSlideType.video => _buildVideoSlide(slide),
-          ContentSlideType.berita => _buildBeritaSlide(),
+          ContentSlideType.berita => _berita.isNotEmpty
+              ? _buildBeritaApiSlide(_berita[_beritaIdx % _berita.length])
+              : _buildBeritaSlide(),
           ContentSlideType.gambar => _buildGambarSlide(slide),
           ContentSlideType.petugas => _buildPetugasSlide(),
         },
@@ -550,6 +584,192 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
           ),
         ),
       ),
+    );
+  }
+
+  // ── Slide: Berita dari API persis.or.id ───────────────────────
+  Widget _buildBeritaApiSlide(BeritaPersis b) {
+    final ink = widget.foregroundColor == Colors.white
+        ? Iluminasi.ivory
+        : widget.foregroundColor;
+    final aksen = widget.accentColor;
+    final t = b.terbit;
+    const bulan = [
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+    final tanggal = t == null ? '' : '${t.day} ${bulan[t.month - 1]} ${t.year}';
+
+    Widget foto() {
+      final path = b.gambarPath;
+      final cadangan = Container(
+        color: Iluminasi.hijau,
+        alignment: Alignment.center,
+        child: Image.asset('assets/images/el_zaman_logo.png',
+            width: 72, errorBuilder: (_, __, ___) => const SizedBox()),
+      );
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: path == null
+              ? cadangan
+              : Image.file(File(path),
+                  fit: BoxFit.cover,
+                  cacheWidth: 960,
+                  errorBuilder: (_, __, ___) => cadangan),
+        ),
+      );
+    }
+
+    Widget teks(double s) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(children: [
+              if (b.kategori.isNotEmpty)
+                Container(
+                  padding:
+                      EdgeInsets.symmetric(horizontal: 10 * s, vertical: 3 * s),
+                  decoration: BoxDecoration(
+                    color: aksen,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(b.kategori,
+                      style: TextStyle(
+                        fontFamily: Iluminasi.sans,
+                        fontSize: 12 * s,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF231A06),
+                      )),
+                ),
+              if (b.kategori.isNotEmpty) SizedBox(width: 10 * s),
+              Flexible(
+                child: Text(tanggal,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontFamily: Iluminasi.sans,
+                        fontSize: 13 * s,
+                        color: ink.withValues(alpha: 0.75))),
+              ),
+            ]),
+            SizedBox(height: 10 * s),
+            Text(b.judul,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: Iluminasi.serif,
+                  fontSize: 26 * s,
+                  fontWeight: FontWeight.w700,
+                  color: ink,
+                  height: 1.25,
+                )),
+            if (b.ringkasan.isNotEmpty) ...[
+              SizedBox(height: 8 * s),
+              Text(b.ringkasan,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: Iluminasi.sans,
+                    fontSize: 13.5 * s,
+                    height: 1.45,
+                    color: ink.withValues(alpha: 0.8),
+                  )),
+            ],
+          ],
+        );
+
+    Widget qr(double s) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Baca selengkapnya',
+                  style: TextStyle(
+                      fontFamily: Iluminasi.sans,
+                      fontSize: 11.5 * s,
+                      color: ink.withValues(alpha: 0.7))),
+              Text('persis.or.id',
+                  style: TextStyle(
+                      fontFamily: Iluminasi.serif,
+                      fontSize: 16 * s,
+                      fontWeight: FontWeight.w700,
+                      color: aksen)),
+            ],
+          ),
+          SizedBox(width: 10 * s),
+          Container(
+            padding: EdgeInsets.all(4 * s),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: QrImageView(
+              data: b.url,
+              size: 74 * s,
+              padding: EdgeInsets.zero,
+              eyeStyle: const QrEyeStyle(
+                  eyeShape: QrEyeShape.square, color: Iluminasi.hijau),
+              dataModuleStyle: const QrDataModuleStyle(
+                  dataModuleShape: QrDataModuleShape.square,
+                  color: Iluminasi.hijau),
+            ),
+          ),
+        ]);
+
+    return IlluminatedFrame(
+      color: Iluminasi.gold,
+      radius: 4,
+      fill: widget.config.theme.isLight
+          ? Iluminasi.kartuZamrud
+          : Colors.black.withValues(alpha: 0.55),
+      padding: const EdgeInsets.all(16),
+      child: LayoutBuilder(builder: (context, c) {
+        // Skala isi mengikuti tinggi panel (portrait/HP lebih kecil).
+        final s = (c.maxHeight / 300).clamp(0.6, 1.25);
+        final lebar = c.maxWidth > c.maxHeight * 1.3;
+        if (!lebar) {
+          return Column(children: [
+            Expanded(child: Center(child: foto())),
+            SizedBox(height: 10 * s),
+            teks(s),
+            SizedBox(height: 8 * s),
+            Align(alignment: Alignment.centerRight, child: qr(s)),
+          ]);
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(flex: 5, child: foto()),
+            SizedBox(width: 18 * s),
+            Expanded(
+              flex: 6,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: teks(s),
+                    ),
+                  ),
+                  Align(alignment: Alignment.centerRight, child: qr(s)),
+                ],
+              ),
+            ),
+          ],
+        );
+      }),
     );
   }
 
