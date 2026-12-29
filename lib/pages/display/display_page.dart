@@ -283,7 +283,13 @@ class _DisplayPageState extends State<DisplayPage> {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   void _checkAndRecalc() {
-    if (_lastCalcDate == null) return;
+    // Lokasi belum siap saat layar dibuka (mis. masih menunggu GPS) →
+    // coba lagi tiap detik sampai jadwal terisi. _hitungData() sendiri
+    // langsung keluar bila lokasi belum siap atau sedang menghitung.
+    if (_lastCalcDate == null || _waktuSalat.isEmpty) {
+      _hitungData();
+      return;
+    }
     final now = DateTime.now();
     if (now.day != _lastCalcDate!.day ||
         now.month != _lastCalcDate!.month ||

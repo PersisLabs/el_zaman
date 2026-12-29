@@ -154,6 +154,18 @@ class LocationProvider extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    // Sudah ada lokasi tersimpan (cache GPS terakhir, lokasi manual, atau
+    // kota pilihan) → langsung siap dipakai. GPS tetap dinyalakan untuk
+    // memperbarui posisi, tapi jadwal tidak perlu menunggu sinyal GPS
+    // (yang bisa lama/tak kunjung datang di dalam gedung masjid).
+    if (!_useAutoLocation ||
+        _isManualLocation ||
+        _useListLokasi ||
+        prefs.containsKey('gpsLatitude')) {
+      _hasLocation = true;
+      _ready = true;
+      notifyListeners();
+    }
     await _startLocationStream();
   }
 
