@@ -271,15 +271,33 @@ class _DisplayTampilanPageState extends State<DisplayTampilanPage>
               () => setState(() => _cfg =
                   _cfg.copyWith(background: DisplayBackground.solidTheme)),
             )),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             Expanded(
                 child: optCard(
-              'Foto Masjid',
+              'Foto Bawaan',
+              Icons.mosque_outlined,
+              _cfg.background == DisplayBackground.fotoBawaan,
+              () => setState(() => _cfg =
+                  _cfg.copyWith(background: DisplayBackground.fotoBawaan)),
+            )),
+            const SizedBox(width: 8),
+            Expanded(
+                child: optCard(
+              'Foto Sendiri',
               Icons.image_outlined,
               _cfg.background == DisplayBackground.photoMasjid,
               () => _pickImage(),
             )),
           ]),
+          if (_cfg.background == DisplayBackground.fotoBawaan) ...[
+            const SizedBox(height: 12),
+            Row(children: [
+              for (final (i, l) in LatarBawaan.values.indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(child: _latarBawaanCard(l)),
+              ],
+            ]),
+          ],
           if (_cfg.backgroundImagePath != null &&
               _cfg.background == DisplayBackground.photoMasjid) ...[
             const SizedBox(height: 12),
@@ -310,6 +328,52 @@ class _DisplayTampilanPageState extends State<DisplayTampilanPage>
     );
   }
 
+  Widget _latarBawaanCard(LatarBawaan l) {
+    final selected = _cfg.latarBawaan == l;
+    return TvTappable(
+      onTap: () => setState(() => _cfg = _cfg.copyWith(latarBawaan: l)),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? gold : Colors.grey.shade300,
+            width: selected ? 3 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(children: [
+          AspectRatio(
+            aspectRatio: 16 / 10,
+            child: Image.asset(l.asset, fit: BoxFit.cover, cacheWidth: 400),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              color: Colors.black.withValues(alpha: 0.55),
+              child: Text(
+                l.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontFamily: 'Poppins', fontSize: 10.5, color: Colors.white),
+              ),
+            ),
+          ),
+          if (selected)
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Icon(Icons.check_circle, color: gold, size: 20),
+            ),
+        ]),
+      ),
+    );
+  }
+
   Widget _themeCard(DisplayThemeMode t) {
     final selected = _cfg.theme == t;
     return TvTappable(
@@ -322,7 +386,11 @@ class _DisplayTampilanPageState extends State<DisplayTampilanPage>
           color: t.background,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected ? gold : Colors.white.withValues(alpha: 0.1),
+            color: selected
+                ? gold
+                : (t.isLight
+                    ? Colors.grey.shade300
+                    : Colors.white.withValues(alpha: 0.1)),
             width: selected ? 2 : 1,
           ),
           boxShadow: selected
@@ -341,11 +409,11 @@ class _DisplayTampilanPageState extends State<DisplayTampilanPage>
           ),
           const SizedBox(width: 10),
           Text(t.label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Poppins',
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: Colors.white,
+                color: t.isLight ? const Color(0xFF1B2A21) : Colors.white,
               )),
           const Spacer(),
           if (selected) Icon(Icons.check_circle, color: gold, size: 18),

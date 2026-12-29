@@ -93,7 +93,7 @@ class _SidebarJamTemplateState extends State<SidebarJamTemplate> {
                   child: Stack(children: [
                     DisplayBackgroundLayer(
                       config: cfg,
-                      pageBgColor: Colors.black,
+                      pageBgColor: th.isLight ? th.background : Colors.black,
                     ),
                     Column(children: [
                       HeaderZoneSidebar(

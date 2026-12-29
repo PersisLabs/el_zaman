@@ -56,6 +56,7 @@ flutter:
   assets:
     - .env
     - assets/images/
+    - assets/images/latar/
     - assets/icons/
     - assets/sounds/adzan.mp3
     - assets/sounds/beep.mp3

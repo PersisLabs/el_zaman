@@ -396,7 +396,8 @@ class _DisplayPageState extends State<DisplayPage> {
     // perlu warna dasar berbeda.
     final isKlasikEffective =
         !isLand || cfg.layoutTemplate == DisplayLayoutTemplate.klasik;
-    final pageBgColor = isKlasikEffective ? th.background : Colors.black;
+    final pageBgColor =
+        isKlasikEffective || th.isLight ? th.background : Colors.black;
 
     final overscan = DeviceProfile.isTv ? cfg.tvOverscan.fraction : 0.0;
     final overscanPadding = EdgeInsets.symmetric(
@@ -768,24 +769,23 @@ class _DisplayPageState extends State<DisplayPage> {
         elevation: loc.elevation,
       ),
       Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              flex: 3,
-              child: InfoPanel(
-                key: ValueKey(_infoPanelKey),
-                now: _now,
-                config: cfg,
-                waktuSalat: _waktuSalat,
-                compact: true,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                flex: 3,
+                child: InfoPanel(
+                  key: ValueKey(_infoPanelKey),
+                  now: _now,
+                  config: cfg,
+                  waktuSalat: _waktuSalat,
+                  compact: true,
+                ),
               ),
-            ),
-            Expanded(
-              flex: 2,
-              // Ruang untuk badge "Menjelang ..." di atas bar salat.
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 24),
+              Expanded(
+                flex: 2,
                 child: ContentSlidePanel(
                   key: ValueKey('content_portrait_$_infoPanelKey'),
                   config: cfg,
@@ -793,33 +793,17 @@ class _DisplayPageState extends State<DisplayPage> {
                   accentColor: th.activeColor,
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-      Stack(
-        clipBehavior: Clip.none,
-        children: [
-          SalatBarZone(
-            waktuSalat: _waktuSalat,
-            now: _now,
-            config: cfg,
-            compact: true,
-          ),
-          Positioned(
-            right: 12,
-            top: 0,
-            child: FractionalTranslation(
-              translation: const Offset(0, -1.2),
-              child: NextSalatBadge(
-                waktuSalat: _waktuSalat,
-                now: _now,
-                config: cfg,
-                compact: true,
-              ),
-            ),
-          ),
-        ],
+      SalatBarZone(
+        waktuSalat: _waktuSalat,
+        now: _now,
+        config: cfg,
+        compact: true,
+        height: (MediaQuery.of(context).size.height * 0.13)
+            .clamp(SalatBarZone.heightFor(compact: true), 170.0),
       ),
       if (cfg.runningTextAktif) RunningTextZone(config: cfg),
     ]);

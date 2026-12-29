@@ -933,6 +933,7 @@ class _InfoPanelState extends State<InfoPanel>
     final secs = d.inSeconds % 60;
 
     return _ItemCard(
+      terang: widget.config.theme.isLight,
       color: item.color,
       expand: true,
       fit: true,
@@ -1028,6 +1029,7 @@ class _InfoPanelState extends State<InfoPanel>
   // ── Matahari ──────────────────────────────────────────────────
   Widget _buildMatahariItem(_InfoItem item) {
     return _ItemCard(
+      terang: widget.config.theme.isLight,
       color: item.color,
       expand: true,
       child: Column(
@@ -1074,6 +1076,7 @@ class _InfoPanelState extends State<InfoPanel>
     final illumStr =
         illum != null ? '${(illum * 100).toStringAsFixed(1)}%' : '-';
     return _ItemCard(
+      terang: widget.config.theme.isLight,
       color: item.color,
       expand: true,
       child: Column(
@@ -1138,6 +1141,7 @@ class _InfoPanelState extends State<InfoPanel>
     }
 
     return _ItemCard(
+      terang: widget.config.theme.isLight,
       color: moonColor,
       expand: true,
       child: Column(
@@ -1167,6 +1171,7 @@ class _InfoPanelState extends State<InfoPanel>
   // ── Info Islam ─────────────────────────────────────────────────
   Widget _buildInfoIslamItem(_InfoItem item) {
     return _ItemCard(
+      terang: widget.config.theme.isLight,
       color: item.color,
       expand: true,
       child: Column(
@@ -1205,6 +1210,7 @@ class _InfoPanelState extends State<InfoPanel>
     final az = item.kiblatAz;
 
     return _ItemCard(
+      terang: widget.config.theme.isLight,
       color: gold,
       expand: true,
       child: Column(
@@ -1292,6 +1298,7 @@ class _InfoPanelState extends State<InfoPanel>
     }
 
     return _ItemCard(
+      terang: widget.config.theme.isLight,
       color: purple,
       expand: true,
       child: Stack(
@@ -1619,7 +1626,11 @@ class _ItemCard extends StatelessWidget {
   /// dipakai untuk tata letak berukuran tetap seperti hitung mundur.
   final bool fit;
 
+  /// Tema terang → kartu zamrud pekat (kontras di atas foto cerah).
+  final bool terang;
+
   const _ItemCard({
+    required this.terang,
     required this.color,
     required this.child,
     this.expand = false,
@@ -1635,7 +1646,9 @@ class _ItemCard extends StatelessWidget {
       child: IlluminatedFrame(
         color: color,
         radius: 8,
-        fill: Colors.black.withValues(alpha: 0.62),
+        fill: terang
+            ? Iluminasi.kartuZamrud
+            : Colors.black.withValues(alpha: 0.62),
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         child: LayoutBuilder(
           builder: (context, constraints) {

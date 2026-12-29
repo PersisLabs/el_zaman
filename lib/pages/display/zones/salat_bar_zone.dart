@@ -1,12 +1,89 @@
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
 import '../models/display_config.dart';
 import '../widgets/ornaments.dart';
 
+DateTime? _jamHariIni(String jam, DateTime now) {
+  try {
+    final p = jam.split(':');
+    if (p.length != 2) return null;
+    return DateTime(
+        now.year, now.month, now.day, int.parse(p[0]), int.parse(p[1]));
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Waktu salat berikutnya di antara [items] (urut sesuai jadwal hari ini).
+///
+/// Item yang jamnya lebih kecil dari item sebelumnya (mis. Akhir Isya
+/// 00:xx) dianggap jatuh ESOK HARI. Bila semua sudah lewat → item pertama
+/// (Subuh) esok hari. `index` menunjuk posisi di [items].
+({int index, String nama, Duration sisa})? cariSalatBerikutnya(
+    List<Map<String, dynamic>> items, DateTime now) {
+  if (items.isEmpty) return null;
+  for (int i = 0; i < items.length; i++) {
+    final waktu = _jamHariIni(items[i]['jam'] as String, now);
+    if (waktu == null) continue;
+    var lintasTengahMalam = false;
+    if (i > 0) {
+      final prev = _jamHariIni(items[i - 1]['jam'] as String, now);
+      if (prev != null && waktu.isBefore(prev)) lintasTengahMalam = true;
+    }
+    final efektif =
+        lintasTengahMalam ? waktu.add(const Duration(days: 1)) : waktu;
+    if (efektif.isAfter(now)) {
+      return (
+        index: i,
+        nama: items[i]['nama'] as String,
+        sisa: efektif.difference(now),
+      );
+    }
+  }
+  final first = _jamHariIni(items.first['jam'] as String, now);
+  if (first == null) return null;
+  return (
+    index: 0,
+    nama: items.first['nama'] as String,
+    sisa: first.add(const Duration(days: 1)).difference(now),
+  );
+}
+
+/// Format sisa waktu `j:mm:ss`.
+String formatSisaWaktu(Duration d) {
+  final dur = d.isNegative ? Duration.zero : d;
+  final m = (dur.inMinutes % 60).toString().padLeft(2, '0');
+  final s = (dur.inSeconds % 60).toString().padLeft(2, '0');
+  return '${dur.inHours}:$m:$s';
+}
+
+/// Waktu salat yang ditampilkan sesuai pengaturan (Syuruk, Duha, Akhir
+/// Isya bisa disembunyikan).
+List<Map<String, dynamic>> salatTampil(
+    List<Map<String, dynamic>> waktuSalat, DisplayConfig config) {
+  return waktuSalat.where((w) {
+    final nama = w['nama'] as String;
+    if (nama == 'Syuruk' && !config.showSyuruk) return false;
+    if (nama == 'Duha' && !config.showDuha) return false;
+    if (nama == 'Akhir Isya' && !config.showAkhirIsya) return false;
+    return true;
+  }).toList();
+}
+
+/// Baris jadwal salat di bawah layar (template Klasik & portrait).
+///
+/// Dirancang untuk dibaca dari belakang masjid: tinggi bar mengikuti
+/// tinggi layar ([height]), dan waktu salat BERIKUTNYA ditandai blok emas
+/// pekat lengkap dengan hitung mundurnya.
 class SalatBarZone extends StatelessWidget {
   final List<Map<String, dynamic>> waktuSalat;
   final DateTime now;
   final DisplayConfig config;
   final bool compact;
+
+  /// Tinggi bar. Null → tinggi minimum [heightFor].
+  final double? height;
 
   const SalatBarZone({
     super.key,
@@ -14,114 +91,61 @@ class SalatBarZone extends StatelessWidget {
     required this.now,
     required this.config,
     this.compact = false,
+    this.height,
   });
 
-  DateTime? _parseJam(String jam) {
-    try {
-      final p = jam.split(':');
-      if (p.length != 2) return null;
-      return DateTime(
-          now.year, now.month, now.day, int.parse(p[0]), int.parse(p[1]));
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Menghitung status aktif untuk setiap item di [waktuSalat] ASLI,
-  /// identik dengan logika HeaderCard._updatePrayerState().
-  ///
-  /// Return: map dari index waktuSalat asli → bool aktif.
-  Map<int, bool> _computeAktifMap() {
-    final result = <int, bool>{};
-    if (waktuSalat.isEmpty) return result;
-
-    for (int i = 0; i < waktuSalat.length; i++) {
-      final waktu = _parseJam(waktuSalat[i]['jam'] as String);
-      if (waktu == null) {
-        result[i] = false;
-        continue;
-      }
-
-      final isLast = i == waktuSalat.length - 1;
-      final nextRaw = isLast
-          // Akhir Isya → Subuh: ambil item pertama sebagai batas atas
-          ? _parseJam(waktuSalat.first['jam'] as String)
-          : _parseJam(waktuSalat[i + 1]['jam'] as String);
-
-      bool aktif;
-      if (nextRaw == null) {
-        aktif = now.isAfter(waktu);
-      } else {
-        // Jika nextRaw TIDAK setelah waktu pada timeline harian
-        // (mis. Isya 20:01 → Akhir Isya 00:15), geser nextRaw +1 hari
-        // supaya perbandingan waktu tetap valid melewati tengah malam.
-        final nextJam = nextRaw.isAfter(waktu)
-            ? nextRaw
-            : nextRaw.add(const Duration(days: 1));
-        aktif = now.isAfter(waktu) && now.isBefore(nextJam);
-      }
-
-      result[i] = aktif;
-    }
-
-    return result;
-  }
-
-  List<Map<String, dynamic>> get _filteredSalat {
-    if (waktuSalat.isEmpty) return [];
-    return waktuSalat.where((w) {
-      final nama = w['nama'] as String;
-      if (nama == 'Syuruk' && !config.showSyuruk) return false;
-      if (nama == 'Duha' && !config.showDuha) return false;
-      if (nama == 'Akhir Isya' && !config.showAkhirIsya) return false;
-      return true;
-    }).toList();
-  }
-
-  /// Tinggi bar — dipakai template untuk memposisikan NextSalatBadge.
+  /// Tinggi minimum bar.
   static double heightFor({required bool compact}) => compact ? 74 : 92;
 
   @override
   Widget build(BuildContext context) {
-    final th = config.theme;
-    final items = _filteredSalat;
-    final height = heightFor(compact: compact);
-    final aktifMap = _computeAktifMap();
+    final terang = config.theme.isLight;
+    final palet = PaletPita(terang);
+    final items = salatTampil(waktuSalat, config);
+    final h = height ?? heightFor(compact: compact);
+    final next = cariSalatBerikutnya(items, now);
 
     return Container(
-      height: height,
+      height: h,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.black.withValues(alpha: 0.35),
-            Colors.black.withValues(alpha: 0.65),
-          ],
-        ),
+        color: terang ? Iluminasi.pitaGading : null,
+        gradient: terang
+            ? null
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.55),
+                  Colors.black.withValues(alpha: 0.8),
+                ],
+              ),
       ),
       child: Column(children: [
-        GoldRule(star: false, color: Iluminasi.gold.withValues(alpha: 0.7)),
+        GoldRule(star: false, color: Iluminasi.gold, thickness: 1.5),
         Expanded(
           child: items.isEmpty
               ? const SizedBox.shrink()
               : Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final (i, w) in items.indexed) ...[
-                      if (i > 0)
+                      if (i > 0 && i != next?.index && i - 1 != next?.index)
                         Padding(
-                          padding:
-                              EdgeInsets.symmetric(vertical: compact ? 10 : 14),
+                          padding: EdgeInsets.symmetric(vertical: h * 0.16),
                           child: GoldRuleVertical(
-                            color: Iluminasi.gold.withValues(alpha: 0.35),
+                            color: Iluminasi.gold.withValues(alpha: 0.45),
                           ),
-                        ),
+                        )
+                      else if (i > 0)
+                        const SizedBox(width: 1),
                       Expanded(
                         child: _SalatCell(
                           nama: w['nama'] as String,
                           jam: w['jam'] as String,
-                          aktif: aktifMap[waktuSalat.indexOf(w)] ?? false,
-                          accent: th.activeColor,
+                          berikutnya: i == next?.index,
+                          sisa: i == next?.index ? next!.sisa : null,
+                          palet: palet,
+                          tinggi: h,
                           compact: compact,
                         ),
                       ),
@@ -137,113 +161,104 @@ class SalatBarZone extends StatelessWidget {
 class _SalatCell extends StatelessWidget {
   final String nama;
   final String jam;
-  final bool aktif;
-  final Color accent;
+  final bool berikutnya;
+  final Duration? sisa;
+  final PaletPita palet;
+  final double tinggi;
   final bool compact;
 
   const _SalatCell({
     required this.nama,
     required this.jam,
-    required this.aktif,
-    required this.accent,
+    required this.berikutnya,
+    required this.sisa,
+    required this.palet,
+    required this.tinggi,
     required this.compact,
   });
+
+  static const _tintaEmas = Color(0xFF231A06);
 
   @override
   Widget build(BuildContext context) {
     final arab = Iluminasi.arabOf(nama);
+    final t = tinggi;
+    final cArab = berikutnya ? _tintaEmas.withValues(alpha: 0.8) : palet.emas;
+    final cNama = berikutnya ? _tintaEmas : palet.tintaRedup;
+    final cJam = berikutnya ? _tintaEmas : palet.tinta;
 
-    final content = Padding(
-      padding: EdgeInsets.symmetric(horizontal: compact ? 2 : 6),
+    Widget pas(Widget w) => FittedBox(fit: BoxFit.scaleDown, child: w);
+
+    final isi = Padding(
+      padding:
+          EdgeInsets.symmetric(horizontal: compact ? 3 : 6, vertical: t * 0.05),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (arab != null)
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                arab,
-                textDirection: TextDirection.rtl,
-                style: TextStyle(
-                  fontFamily: Iluminasi.serif,
-                  fontSize: compact ? 14 : 18,
-                  height: 1.25,
-                  color:
-                      aktif ? accent : Iluminasi.gold.withValues(alpha: 0.75),
-                ),
-              ),
-            ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              nama,
-              style: TextStyle(
-                fontFamily: Iluminasi.sans,
-                fontSize: compact ? 8.5 : 10,
-                letterSpacing: 0.6,
-                fontWeight: aktif ? FontWeight.w500 : FontWeight.w400,
-                color: aktif ? Iluminasi.ivory : Iluminasi.ivoryFaint,
-              ),
-            ),
-          ),
-          SizedBox(height: compact ? 1 : 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              jam,
+            pas(Text(
+              arab,
+              textDirection: TextDirection.rtl,
               style: TextStyle(
                 fontFamily: Iluminasi.serif,
-                fontSize: compact ? 21 : 28,
-                fontWeight: FontWeight.w700,
-                height: 1.05,
-                color: aktif ? Iluminasi.ivory : Iluminasi.ivoryMuted,
+                fontSize: t * 0.15,
+                height: 1.2,
+                color: cArab,
               ),
+            )),
+          pas(Text(
+            nama,
+            style: TextStyle(
+              fontFamily: Iluminasi.sans,
+              fontSize: t * 0.1,
+              letterSpacing: 0.4,
+              fontWeight: berikutnya ? FontWeight.w600 : FontWeight.w500,
+              height: 1.15,
+              color: cNama,
             ),
-          ),
+          )),
+          pas(Text(
+            jam,
+            style: TextStyle(
+              fontFamily: Iluminasi.serif,
+              fontSize: t * 0.34,
+              fontWeight: FontWeight.w700,
+              height: 1.05,
+              color: cJam,
+            ),
+          )),
+          if (sisa != null)
+            pas(Text(
+              '−${formatSisaWaktu(sisa!)}',
+              style: TextStyle(
+                fontFamily: Iluminasi.sans,
+                fontSize: t * 0.11,
+                fontWeight: FontWeight.w600,
+                height: 1.1,
+                color: _tintaEmas.withValues(alpha: 0.85),
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            )),
         ],
       ),
     );
 
+    if (!berikutnya) return isi;
+
+    // Blok emas pekat: penanda waktu salat berikutnya, terbaca dari jauh.
     return AnimatedContainer(
       duration: const Duration(milliseconds: 500),
-      decoration: BoxDecoration(
-        gradient: aktif
-            ? RadialGradient(
-                center: const Alignment(0, -0.2),
-                radius: 1.1,
-                colors: [
-                  accent.withValues(alpha: 0.22),
-                  accent.withValues(alpha: 0.0),
-                ],
-              )
-            : null,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Iluminasi.goldLight, Iluminasi.gold],
+        ),
+        boxShadow: [
+          BoxShadow(color: Color(0x40000000), blurRadius: 10, spreadRadius: 1),
+        ],
       ),
-      child: aktif
-          ? Stack(clipBehavior: Clip.none, children: [
-              Positioned.fill(child: content),
-              // Garis emas atas & bawah + bintang penanda waktu aktif.
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                child: GoldRule(star: false, color: accent, thickness: 2),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: GoldRule(star: false, color: accent, thickness: 2),
-              ),
-              Positioned(
-                top: compact ? -4 : -5,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: KhatamStar(size: compact ? 9 : 11, color: accent),
-                ),
-              ),
-            ])
-          : content,
+      child: isi,
     );
   }
 }
@@ -275,68 +290,12 @@ class NextSalatBadge extends StatelessWidget {
     this.forceAccentColor,
   });
 
-  DateTime? _parseJam(String jam) {
-    try {
-      final p = jam.split(':');
-      if (p.length != 2) return null;
-      return DateTime(
-          now.year, now.month, now.day, int.parse(p[0]), int.parse(p[1]));
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Cari waktu salat berikutnya — identik dengan logika nextTime di
-  /// HeaderCard._updatePrayerState().
-  ///
-  /// Item yang jam efektifnya melewati tengah malam (mis. Akhir Isya 00:xx
-  /// sebenarnya jatuh ESOK HARI) digeser +1 hari sebelum dibandingkan
-  /// dengan [now], sehingga urutan pencarian tetap valid.
   ({String nama, Duration sisa})? get _nextSalat {
-    if (waktuSalat.isEmpty) return null;
-
-    for (int i = 0; i < waktuSalat.length; i++) {
-      final waktu = _parseJam(waktuSalat[i]['jam'] as String);
-      if (waktu == null) continue;
-
-      // Tentukan apakah item ini secara efektif jatuh di hari berikutnya:
-      // jika ada item sebelumnya (i > 0) yang jam-nya LEBIH BESAR dari
-      // jam item ini, berarti item ini melewati tengah malam.
-      bool lintasTengahMalam = false;
-      if (i > 0) {
-        final prevWaktu = _parseJam(waktuSalat[i - 1]['jam'] as String);
-        if (prevWaktu != null && waktu.isBefore(prevWaktu)) {
-          lintasTengahMalam = true;
-        }
-      }
-      final waktuEfektif =
-          lintasTengahMalam ? waktu.add(const Duration(days: 1)) : waktu;
-
-      if (waktuEfektif.isAfter(now)) {
-        return (
-          nama: waktuSalat[i]['nama'] as String,
-          sisa: waktuEfektif.difference(now),
-        );
-      }
-    }
-
-    // Semua waktu sudah lewat → next = Subuh esok hari
-    final first = _parseJam(waktuSalat.first['jam'] as String);
-    if (first == null) return null;
-    final besok = first.add(const Duration(days: 1));
-    return (
-      nama: waktuSalat.first['nama'] as String,
-      sisa: besok.difference(now)
-    );
+    final n = cariSalatBerikutnya(waktuSalat, now);
+    return n == null ? null : (nama: n.nama, sisa: n.sisa);
   }
 
-  String _fmtSisa(Duration d) {
-    final dur = d.isNegative ? Duration.zero : d;
-    final totalJam = dur.inHours;
-    final m = (dur.inMinutes % 60).toString().padLeft(2, '0');
-    final s = (dur.inSeconds % 60).toString().padLeft(2, '0');
-    return '$totalJam:$m:$s';
-  }
+  String _fmtSisa(Duration d) => formatSisaWaktu(d);
 
   @override
   Widget build(BuildContext context) {

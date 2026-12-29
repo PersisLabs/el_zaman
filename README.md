@@ -25,11 +25,11 @@ maupun portrait.
 
 ## Screenshot
 
-**Template Klasik** — tema Dark Masjid
+**Template Klasik**: tema Terang (Gading), foto bawaan Menara Kembar
 
 ![Template Klasik](docs/screenshots/display_klasik.png)
 
-**Template Sidebar & Jam Analog** — tema Green PERSIS
+**Template Sidebar & Jam Analog**: tema Terang (Gading), foto bawaan Masjid Tropis
 
 ![Template Sidebar & Jam Analog](docs/screenshots/display_sidebar.png)
 
@@ -58,11 +58,17 @@ maupun portrait.
 - **Panel konten media**: kata mutiara, hadits/ayat Al-Qur'an, video (YouTube atau URL),
   gambar, dan berita harian otomatis dari persis.or.id.
 - **Teks berjalan** untuk pengumuman di bagian bawah layar.
+- **Mudah dibaca dari jauh**: jadwal salat besar (±1/4 tinggi layar), waktu salat berikutnya
+  ditandai blok emas lengkap dengan hitung mundurnya.
 - **Tampilan yang bisa diatur**: orientasi landscape/portrait, dua template layout (Klasik
-  serta Sidebar & Jam Analog), empat tema warna (Dark Masjid, Green PERSIS, Navy Islamic,
-  Purple Royal), dan background warna tema atau foto masjid.
+  serta Sidebar & Jam Analog), lima tema warna (Terang (Gading) sebagai bawaan, Dark Masjid,
+  Green PERSIS, Navy Islamic, Purple Royal), dan latar warna tema, tiga foto masjid bawaan,
+  atau foto masjid sendiri.
 - **Lokasi** dari GPS, pencarian lokasi, atau input koordinat manual.
 - **Tiga bahasa**: Indonesia, Inggris, dan Arab.
+
+Foto latar bawaan berasal dari Unsplash (Unsplash License); kreditnya ada di
+[docs/KREDIT_FOTO.md](docs/KREDIT_FOTO.md).
 
 ## Prasyarat
 

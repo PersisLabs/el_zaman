@@ -2,9 +2,9 @@
 // FILE: lib/pages/display/templates/klasik_template.dart
 //
 // Template Klasik (landscape) — versi LAMA, sebelum ada template
-// Sidebar & Jam: HeaderZone gaya lama (legacyStyle: true), InfoPanel
-// di kiri (33% lebar layar) + ContentSlidePanel di kanan, SalatBarZone
-// di bawah dengan NextSalatBadge mengambang di atasnya.
+// Sidebar & Jam: HeaderZone, InfoPanel di kiri (32% lebar layar) +
+// ContentSlidePanel di kanan, SalatBarZone besar di bawah (waktu salat
+// berikutnya ditandai blok emas lengkap dengan hitung mundurnya).
 // ═══════════════════════════════════════════════════════════════════
 
 import 'package:flutter/material.dart';
@@ -44,63 +44,57 @@ class KlasikTemplate extends StatelessWidget {
   Widget build(BuildContext context) {
     final th = config.theme;
 
-    return Column(children: [
-      HeaderZone(
-        now: now,
-        config: config,
-        tanggalHijriah: tanggalHijriah,
-        locationName: loc.locationName,
-        latitude: loc.latitude,
-        longitude: loc.longitude,
-        elevation: loc.elevation,
-      ),
-      Expanded(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: MediaQuery.of(context).size.width * 0.33,
-              child: InfoPanel(
-                key: ValueKey(infoPanelKey),
-                now: now,
-                config: config,
-                waktuSalat: waktuSalat,
-              ),
-            ),
-            Expanded(
-              // Jarak bawah: ruang untuk badge "Menjelang ..." yang duduk
-              // di atas bar salat, agar tidak menutupi bingkai konten.
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 30),
-                child: ContentSlidePanel(
-                  key: ValueKey('content_$infoPanelKey'),
-                  config: config,
-                  foregroundColor: Colors.white,
-                  accentColor: th.activeColor,
-                ),
-              ),
-            ),
-          ],
+    return LayoutBuilder(builder: (context, c) {
+      // Jadwal salat ±26% tinggi layar supaya terbaca dari belakang
+      // masjid (di TV 1080p tinggi layar ±540 dp).
+      final tinggiJadwal = (c.maxHeight * 0.26)
+          .clamp(SalatBarZone.heightFor(compact: false), 230.0);
+
+      return Column(children: [
+        HeaderZone(
+          now: now,
+          config: config,
+          tanggalHijriah: tanggalHijriah,
+          locationName: loc.locationName,
+          latitude: loc.latitude,
+          longitude: loc.longitude,
+          elevation: loc.elevation,
         ),
-      ),
-      Stack(
-        clipBehavior: Clip.none,
-        children: [
-          SalatBarZone(waktuSalat: waktuSalat, now: now, config: config),
-          // Badge "Menjelang ..." duduk tepat di atas garis emas bar,
-          // tidak menutupi kaligrafi nama salat di sel terakhir.
-          Positioned(
-            right: 16,
-            top: 0,
-            child: FractionalTranslation(
-              translation: const Offset(0, -1.2),
-              child: NextSalatBadge(
-                  waktuSalat: waktuSalat, now: now, config: config),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: c.maxWidth * 0.32,
+                  child: InfoPanel(
+                    key: ValueKey(infoPanelKey),
+                    now: now,
+                    config: config,
+                    waktuSalat: waktuSalat,
+                  ),
+                ),
+                Expanded(
+                  child: ContentSlidePanel(
+                    key: ValueKey('content_$infoPanelKey'),
+                    config: config,
+                    foregroundColor: Colors.white,
+                    accentColor: th.activeColor,
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
-      if (config.runningTextAktif) RunningTextZone(config: config),
-    ]);
+        ),
+        SalatBarZone(
+          waktuSalat: waktuSalat,
+          now: now,
+          config: config,
+          height: tinggiJadwal,
+        ),
+        if (config.runningTextAktif) RunningTextZone(config: config),
+      ]);
+    });
   }
 }

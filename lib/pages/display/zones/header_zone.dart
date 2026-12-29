@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/display_config.dart';
+import '../../../utils/device_profile.dart';
 import '../widgets/ornaments.dart';
 
 class HeaderZone extends StatelessWidget {
@@ -57,6 +58,8 @@ class HeaderZone extends StatelessWidget {
   /// Format koordinat seperti di tab home:
   /// -6° 58' 15.91" LS | 107° 31' 2.77" BT | 738 Mdpl
   String _formatKoordinat() {
+    // Koordinat terlalu kecil untuk dibaca dari jauh di layar TV.
+    if (DeviceProfile.isTv) return '';
     if (latitude == null || longitude == null) return '';
 
     String dms(double deg, List<String> posNeg) {
@@ -88,31 +91,37 @@ class HeaderZone extends StatelessWidget {
   bool get _adaLokasi =>
       locationName.isNotEmpty && locationName != 'Menunggu GPS...';
 
+  PaletPita get _p => PaletPita(config.theme.isLight);
+
   @override
   Widget build(BuildContext context) {
+    final terang = config.theme.isLight;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
         compact ? 16 : 24,
-        compact ? 8 : 12,
+        compact ? 6 : 8,
         compact ? 16 : 24,
         0,
       ),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.black.withValues(alpha: 0.45),
-            Colors.black.withValues(alpha: 0.10),
-          ],
-        ),
+        color: terang ? Iluminasi.pitaGading : null,
+        gradient: terang
+            ? null
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.6),
+                  Colors.black.withValues(alpha: 0.25),
+                ],
+              ),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         compact ? _buildCompact() : _buildFull(),
-        SizedBox(height: compact ? 8 : 10),
-        // Garis emas memudar sebagai batas bawah header.
-        const GoldRule(star: false),
+        SizedBox(height: compact ? 6 : 8),
+        // Garis emas sebagai batas bawah header.
+        GoldRule(star: false, color: Iluminasi.gold, thickness: 1.5),
       ]),
     );
   }
@@ -130,7 +139,7 @@ class HeaderZone extends StatelessWidget {
             fontFamily: Iluminasi.serif,
             fontSize: size,
             fontWeight: FontWeight.w700,
-            color: Iluminasi.ivory,
+            color: _p.tinta,
             height: 1.0,
           ),
           digitWidth: 0.56,
@@ -143,7 +152,7 @@ class HeaderZone extends StatelessWidget {
             fontFamily: Iluminasi.serif,
             fontSize: size * 0.5,
             fontWeight: FontWeight.w700,
-            color: Iluminasi.goldLight,
+            color: _p.emas,
             height: 1.0,
           ),
           digitWidth: 0.56,
@@ -168,11 +177,11 @@ class HeaderZone extends StatelessWidget {
               if (_hijriah.isNotEmpty)
                 Text(
                   _hijriah,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: Iluminasi.serif,
-                    fontSize: 19,
+                    fontSize: 24,
                     fontWeight: FontWeight.w700,
-                    color: Iluminasi.goldLight,
+                    color: _p.emas,
                     height: 1.2,
                   ),
                   maxLines: 1,
@@ -180,10 +189,10 @@ class HeaderZone extends StatelessWidget {
                 ),
               Text(
                 _tanggalM,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: Iluminasi.sans,
-                  fontSize: 12.5,
-                  color: Iluminasi.ivoryMuted,
+                  fontSize: 16,
+                  color: _p.tintaRedup,
                   letterSpacing: 0.3,
                 ),
                 maxLines: 1,
@@ -201,29 +210,29 @@ class HeaderZone extends StatelessWidget {
             children: [
               Text(
                 config.namaMasjid,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: Iluminasi.serif,
-                  fontSize: 28,
+                  fontSize: 34,
                   fontWeight: FontWeight.w700,
-                  color: Iluminasi.goldLight,
+                  color: _p.judul,
                   height: 1.15,
                 ),
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(
-                width: 220,
-                child: GoldRule(starSize: 7),
+              SizedBox(
+                width: 280,
+                child: GoldRule(starSize: 8, color: _p.emas),
               ),
               const SizedBox(height: 3),
               if (_adaLokasi)
                 Text(
                   locationName,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: Iluminasi.sans,
-                    fontSize: 11,
-                    color: Iluminasi.ivoryMuted,
+                    fontSize: 14,
+                    color: _p.tintaRedup,
                   ),
                   textAlign: TextAlign.center,
                   maxLines: 1,
@@ -232,10 +241,10 @@ class HeaderZone extends StatelessWidget {
               if (koordinat.isNotEmpty)
                 Text(
                   koordinat,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 9.5,
-                    color: Iluminasi.ivoryFaint,
+                    fontSize: 10.5,
+                    color: _p.tintaSamar,
                     letterSpacing: 0.2,
                   ),
                   textAlign: TextAlign.center,
@@ -253,7 +262,7 @@ class HeaderZone extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: _jamWidget(56),
+              child: _jamWidget(66),
             ),
           ),
         ),
@@ -272,11 +281,11 @@ class HeaderZone extends StatelessWidget {
           children: [
             Text(
               config.namaMasjid,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: Iluminasi.serif,
-                fontSize: 20,
+                fontSize: 24,
                 fontWeight: FontWeight.w700,
-                color: Iluminasi.goldLight,
+                color: _p.judul,
                 height: 1.15,
               ),
               maxLines: 1,
@@ -285,10 +294,10 @@ class HeaderZone extends StatelessWidget {
             if (_adaLokasi)
               Text(
                 locationName,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: Iluminasi.sans,
                   fontSize: 9.5,
-                  color: Iluminasi.ivoryMuted,
+                  color: _p.tintaRedup,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -296,10 +305,10 @@ class HeaderZone extends StatelessWidget {
             if (koordinat.isNotEmpty)
               Text(
                 koordinat,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 8,
-                  color: Iluminasi.ivoryFaint,
+                  color: _p.tintaSamar,
                   letterSpacing: 0.2,
                 ),
                 maxLines: 1,
@@ -312,25 +321,25 @@ class HeaderZone extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          _jamWidget(30),
+          _jamWidget(36),
           const SizedBox(height: 2),
           if (_hijriah.isNotEmpty)
             Text(
               _hijriah,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: Iluminasi.serif,
-                fontSize: 13,
+                fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: Iluminasi.goldLight,
+                color: _p.emas,
                 height: 1.2,
               ),
             ),
           Text(
             _tanggalM,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: Iluminasi.sans,
               fontSize: 9.5,
-              color: Iluminasi.ivoryMuted,
+              color: _p.tintaRedup,
             ),
           ),
         ],

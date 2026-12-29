@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../models/display_config.dart';
 import '../widgets/analog_clock_widget.dart';
 import '../widgets/ornaments.dart';
+import 'salat_bar_zone.dart' show cariSalatBerikutnya, salatTampil;
 
 class SalatSidebarZone extends StatelessWidget {
   final List<Map<String, dynamic>> waktuSalat;
@@ -29,59 +30,11 @@ class SalatSidebarZone extends StatelessWidget {
   static const _textSoft = Iluminasi.ivory; // teks inaktif
   static const _ink = Color(0xFF1E1709); // tinta di atas emas
 
-  DateTime? _parseJam(String jam) {
-    try {
-      final p = jam.split(':');
-      if (p.length != 2) return null;
-      return DateTime(
-          now.year, now.month, now.day, int.parse(p[0]), int.parse(p[1]));
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Map<int, bool> _computeAktifMap() {
-    final result = <int, bool>{};
-    if (waktuSalat.isEmpty) return result;
-    for (int i = 0; i < waktuSalat.length; i++) {
-      final waktu = _parseJam(waktuSalat[i]['jam'] as String);
-      if (waktu == null) {
-        result[i] = false;
-        continue;
-      }
-      final isLast = i == waktuSalat.length - 1;
-      final nextRaw = isLast
-          ? _parseJam(waktuSalat.first['jam'] as String)
-          : _parseJam(waktuSalat[i + 1]['jam'] as String);
-      bool aktif;
-      if (nextRaw == null) {
-        aktif = now.isAfter(waktu);
-      } else {
-        final nextJam = nextRaw.isAfter(waktu)
-            ? nextRaw
-            : nextRaw.add(const Duration(days: 1));
-        aktif = now.isAfter(waktu) && now.isBefore(nextJam);
-      }
-      result[i] = aktif;
-    }
-    return result;
-  }
-
-  List<Map<String, dynamic>> get _filteredSalat {
-    if (waktuSalat.isEmpty) return [];
-    return waktuSalat.where((w) {
-      final nama = w['nama'] as String;
-      if (nama == 'Syuruk' && !config.showSyuruk) return false;
-      if (nama == 'Duha' && !config.showDuha) return false;
-      if (nama == 'Akhir Isya' && !config.showAkhirIsya) return false;
-      return true;
-    }).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final items = _filteredSalat;
-    final aktifMap = _computeAktifMap();
+    final items = salatTampil(waktuSalat, config);
+    // Baris emas = waktu salat BERIKUTNYA (sama dengan template Klasik).
+    final berikutnya = cariSalatBerikutnya(items, now)?.index;
 
     // ── Parameter kurva (tidak berubah dari sebelumnya) ──
     final bulge = width * 0.18;
@@ -152,9 +105,9 @@ class SalatSidebarZone extends StatelessWidget {
                       // tetap terlihat; baris AKTIF tetap solid pakai
                       // th.activeColor (gold) supaya kontras jelas.
                       Column(
-                        children: items.map((w) {
-                          final originalIndex = waktuSalat.indexOf(w);
-                          final aktif = aktifMap[originalIndex] ?? false;
+                        children: items.indexed.map((e) {
+                          final (i, w) = e;
+                          final aktif = i == berikutnya;
                           final nama = w['nama'] as String;
                           final jam = w['jam'] as String;
 

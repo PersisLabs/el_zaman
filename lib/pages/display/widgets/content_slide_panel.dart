@@ -236,7 +236,9 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
           child: IlluminatedFrame(
             color: Iluminasi.gold,
             radius: 4,
-            fill: Colors.black.withValues(alpha: 0.35),
+            fill: widget.config.theme.isLight
+                ? Iluminasi.kartuZamrud
+                : Colors.black.withValues(alpha: 0.5),
             padding: const EdgeInsets.fromLTRB(padH, padV, padH, padV),
             // Pengaman terakhir: bila tetap tidak muat (panel sangat kecil),
             // perkecil sisanya alih-alih memotong teks.
@@ -419,20 +421,32 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(Icons.newspaper_outlined,
-              color: widget.accentColor, size: 16, shadows: shadow),
-          const SizedBox(width: 6),
-          Text('BERITA PERSIS.OR.ID HARI INI',
-              style: TextStyle(
-                fontFamily: 'Poppins',
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: widget.accentColor,
-                letterSpacing: 0.4,
-                shadows: shadow,
-              )),
-        ]),
+        // Judul dalam kapsul pekat agar tetap terbaca di atas foto latar.
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+            decoration: BoxDecoration(
+              color: widget.config.theme.isLight
+                  ? Iluminasi.kartuZamrud
+                  : Colors.black.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                  color: Iluminasi.gold.withValues(alpha: 0.6), width: 0.8),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.newspaper_outlined,
+                  color: Iluminasi.goldLight, size: 15),
+              const SizedBox(width: 6),
+              const Text('Berita persis.or.id hari ini',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Iluminasi.ivory,
+                  )),
+            ]),
+          ),
+        ),
         const SizedBox(height: 10),
         Expanded(
           child: ClipRRect(

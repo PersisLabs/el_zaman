@@ -8,9 +8,39 @@ import 'package:flutter/material.dart';
 
 // ─── Enum ─────────────────────────────────────────────────────────
 
-enum DisplayThemeMode { darkMasjid, greenPersis, navyIslamic, purpleRoyal }
+/// Urutan disimpan sebagai index — tema baru selalu ditambah di AKHIR.
+enum DisplayThemeMode {
+  darkMasjid,
+  greenPersis,
+  navyIslamic,
+  purpleRoyal,
 
-enum DisplayBackground { solidTheme, photoMasjid }
+  /// Tema terang: pita gading bertinta hijau tua di atas foto/latar
+  /// terang — paling mudah dibaca di ruangan masjid yang terang.
+  terang,
+}
+
+/// Urutan disimpan sebagai index — tambah di akhir.
+/// `fotoBawaan` = salah satu foto masjid yang dibawa aplikasi
+/// ([LatarBawaan]); `photoMasjid` = foto pilihan pengguna sendiri.
+enum DisplayBackground { solidTheme, photoMasjid, fotoBawaan }
+
+/// Foto latar bawaan aplikasi (assets/images/latar/). Kredit foto:
+/// docs/KREDIT_FOTO.md. `id` disimpan di config — jangan diubah.
+enum LatarBawaan {
+  menara('masjid_menara', 'Menara Kembar'),
+  kubahEmas('masjid_kubah_emas', 'Kubah Emas'),
+  tropis('masjid_tropis', 'Masjid Tropis');
+
+  final String id;
+  final String label;
+  const LatarBawaan(this.id, this.label);
+
+  String get asset => 'assets/images/latar/$id.jpg';
+
+  static LatarBawaan dariId(String? id) =>
+      values.firstWhere((e) => e.id == id, orElse: () => menara);
+}
 
 enum DisplayOrientation { landscape, portrait }
 
@@ -59,7 +89,11 @@ extension DisplayThemeModeExt on DisplayThemeMode {
         DisplayThemeMode.greenPersis => 'Green PERSIS',
         DisplayThemeMode.navyIslamic => 'Navy Islamic',
         DisplayThemeMode.purpleRoyal => 'Purple Royal',
+        DisplayThemeMode.terang => 'Terang (Gading)',
       };
+
+  /// Tema terang memakai tinta gelap di atas pita gading.
+  bool get isLight => this == DisplayThemeMode.terang;
 
   // ── Palet "iluminasi mushaf": latar tinta pekat per tema, aksen ──
   // tiap tema dipertahankan tapi dihaluskan agar serasi dengan emas
@@ -69,6 +103,7 @@ extension DisplayThemeModeExt on DisplayThemeMode {
         DisplayThemeMode.greenPersis => const Color(0xFF0B2B1F),
         DisplayThemeMode.navyIslamic => const Color(0xFF0A1530),
         DisplayThemeMode.purpleRoyal => const Color(0xFF1C1236),
+        DisplayThemeMode.terang => const Color(0xFFF3EDDD),
       };
 
   /// Cahaya lembut di bagian atas layar (lampu mihrab).
@@ -77,6 +112,7 @@ extension DisplayThemeModeExt on DisplayThemeMode {
         DisplayThemeMode.greenPersis => const Color(0xFF1C4D36),
         DisplayThemeMode.navyIslamic => const Color(0xFF1A2E5C),
         DisplayThemeMode.purpleRoyal => const Color(0xFF3A2766),
+        DisplayThemeMode.terang => const Color(0xFFFFFDF6),
       };
 
   Color get surface => switch (this) {
@@ -84,6 +120,7 @@ extension DisplayThemeModeExt on DisplayThemeMode {
         DisplayThemeMode.greenPersis => const Color(0xFF113A2A),
         DisplayThemeMode.navyIslamic => const Color(0xFF111F42),
         DisplayThemeMode.purpleRoyal => const Color(0xFF281A4A),
+        DisplayThemeMode.terang => const Color(0xFFFBF7EC),
       };
 
   Color get card => switch (this) {
@@ -91,6 +128,7 @@ extension DisplayThemeModeExt on DisplayThemeMode {
         DisplayThemeMode.greenPersis => const Color(0xFF164632),
         DisplayThemeMode.navyIslamic => const Color(0xFF16284F),
         DisplayThemeMode.purpleRoyal => const Color(0xFF33225C),
+        DisplayThemeMode.terang => const Color(0xFFFFFFFF),
       };
 
   Color get salatBarBg => switch (this) {
@@ -98,6 +136,7 @@ extension DisplayThemeModeExt on DisplayThemeMode {
         DisplayThemeMode.greenPersis => const Color(0xFF071F16),
         DisplayThemeMode.navyIslamic => const Color(0xFF070F24),
         DisplayThemeMode.purpleRoyal => const Color(0xFF130C27),
+        DisplayThemeMode.terang => const Color(0xFFFBF7EC),
       };
 
   // Warna highlight waktu aktif per tema
@@ -106,6 +145,7 @@ extension DisplayThemeModeExt on DisplayThemeMode {
         DisplayThemeMode.greenPersis => const Color(0xFFE8CF8A),
         DisplayThemeMode.navyIslamic => const Color(0xFF9CC7EC),
         DisplayThemeMode.purpleRoyal => const Color(0xFFD9BCE6),
+        DisplayThemeMode.terang => const Color(0xFFC9A54C),
       };
 
   static const Color gold = Color(0xFFC9A54C);
@@ -290,6 +330,7 @@ class DisplayConfig {
   final DisplayBackground background;
   final DisplayOrientation orientation;
   final String? backgroundImagePath; // path foto lokal
+  final LatarBawaan latarBawaan; // dipakai bila background = fotoBawaan
 
   // Konten panel
   final bool showBayanganKiblat;
@@ -383,8 +424,9 @@ class DisplayConfig {
 
   const DisplayConfig({
     this.namaMasjid = 'Masjid',
-    this.theme = DisplayThemeMode.darkMasjid,
-    this.background = DisplayBackground.solidTheme,
+    this.theme = DisplayThemeMode.terang,
+    this.background = DisplayBackground.fotoBawaan,
+    this.latarBawaan = LatarBawaan.menara,
     this.orientation = DisplayOrientation.landscape,
     this.backgroundImagePath,
     this.showBayanganKiblat = true,
@@ -424,6 +466,7 @@ class DisplayConfig {
     DisplayBackground? background,
     DisplayOrientation? orientation,
     String? backgroundImagePath,
+    LatarBawaan? latarBawaan,
     bool? showBayanganKiblat,
     bool? showRashdulQiblat,
     bool? showRealtimeSunMoon,
@@ -462,6 +505,7 @@ class DisplayConfig {
         background: background ?? this.background,
         orientation: orientation ?? this.orientation,
         backgroundImagePath: backgroundImagePath ?? this.backgroundImagePath,
+        latarBawaan: latarBawaan ?? this.latarBawaan,
         showBayanganKiblat: showBayanganKiblat ?? this.showBayanganKiblat,
         showRashdulQiblat: showRashdulQiblat ?? this.showRashdulQiblat,
         showRealtimeSunMoon: showRealtimeSunMoon ?? this.showRealtimeSunMoon,
@@ -503,6 +547,7 @@ class DisplayConfig {
         'background': background.index,
         'orientation': orientation.index,
         'backgroundImagePath': backgroundImagePath,
+        'latarBawaan': latarBawaan.id,
         'showBayanganKiblat': showBayanganKiblat,
         'showRashdulQiblat': showRashdulQiblat,
         'showRealtimeSunMoon': showRealtimeSunMoon,
@@ -540,6 +585,7 @@ class DisplayConfig {
         background: DisplayBackground.values[j['background'] as int? ?? 0],
         orientation: DisplayOrientation.values[j['orientation'] as int? ?? 0],
         backgroundImagePath: j['backgroundImagePath'] as String?,
+        latarBawaan: LatarBawaan.dariId(j['latarBawaan'] as String?),
         showBayanganKiblat: j['showBayanganKiblat'] as bool? ?? true,
         showRashdulQiblat: j['showRashdulQiblat'] as bool? ?? true,
         showRealtimeSunMoon: j['showRealtimeSunMoon'] as bool? ?? true,

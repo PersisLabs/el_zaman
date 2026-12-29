@@ -34,6 +34,25 @@ abstract final class Iluminasi {
   /// Gading samar — teks tersier / label kecil.
   static const Color ivoryFaint = Color(0x80F5EEDC);
 
+  // ── Tema terang ──────────────────────────────────────────────
+  /// Tinta hijau-hitam untuk teks utama di atas pita gading.
+  static const Color tinta = Color(0xFF1B2A21);
+
+  /// Tinta redup — teks sekunder di atas pita gading.
+  static const Color tintaRedup = Color(0xFF4F5B52);
+
+  /// Tinta samar — label kecil di atas pita gading.
+  static const Color tintaSamar = Color(0xFF7A8379);
+
+  /// Hijau zamrud — nama masjid & kartu konten di tema terang.
+  static const Color hijau = Color(0xFF0F3D24);
+
+  /// Pita gading tembus pandang (header & jadwal tema terang).
+  static const Color pitaGading = Color(0xF0FBF7EC);
+
+  /// Kartu konten tema terang: zamrud pekat di atas foto/latar gading.
+  static const Color kartuZamrud = Color(0xE60F3D24);
+
   /// Font Naskh klasik dengan pasangan Latin serif.
   static const String serif = 'Amiri';
 
@@ -54,6 +73,23 @@ abstract final class Iluminasi {
   };
 
   static String? arabOf(String nama) => namaArab[nama];
+}
+
+/// Warna pita header & jadwal sesuai tema: gading bertinta hijau tua
+/// untuk tema terang, tinta pekat bertulisan gading untuk tema gelap.
+class PaletPita {
+  final bool terang;
+  const PaletPita(this.terang);
+
+  Color get tinta => terang ? Iluminasi.tinta : Iluminasi.ivory;
+  Color get tintaRedup => terang ? Iluminasi.tintaRedup : Iluminasi.ivoryMuted;
+  Color get tintaSamar => terang ? Iluminasi.tintaSamar : Iluminasi.ivoryFaint;
+
+  /// Teks beraksen emas (tanggal Hijriah, kaligrafi nama salat).
+  Color get emas => terang ? Iluminasi.goldDeep : Iluminasi.goldLight;
+
+  /// Nama masjid.
+  Color get judul => terang ? Iluminasi.hijau : Iluminasi.goldLight;
 }
 
 // ─── Bintang segi delapan (khatam / rub el hizb) ───────────────────
