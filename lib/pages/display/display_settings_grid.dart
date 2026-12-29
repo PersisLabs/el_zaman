@@ -14,6 +14,7 @@ import 'display_settings_pages.dart';
 import 'display_page.dart';
 import 'services/display_prefs.dart';
 import 'services/remote_config_server.dart';
+import 'display_petugas_page.dart';
 import 'display_remote_page.dart';
 
 // ── Warna brand ─────────────────────────────────────────────────────
@@ -204,6 +205,12 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
           icon: Icons.text_fields,
           onTap: () =>
               _openCategory((cfg) => DisplayRunningTextPage(config: cfg)),
+        ),
+        _GridCategory(
+          label: 'Imam & Khatib',
+          description: 'Petugas Jumat dan imam salat lima waktu',
+          icon: Icons.record_voice_over_outlined,
+          onTap: () => _openCategory((cfg) => DisplayPetugasPage(config: cfg)),
         ),
         _GridCategory(
           label: 'Lokasi',

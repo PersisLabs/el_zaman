@@ -373,6 +373,7 @@ class ContentSlideTile extends StatelessWidget {
           : (item.videoUrl ?? ''),
       ContentSlideType.gambar => 'Gambar',
       ContentSlideType.berita => item.judulBerita ?? 'Berita PERSIS',
+      ContentSlideType.petugas => 'Petugas Salat',
     };
 
     final subtitle = switch (item.type) {
@@ -382,6 +383,7 @@ class ContentSlideTile extends StatelessWidget {
       ContentSlideType.gambar =>
         '${(item.imageDurationSeconds / 60).round()} menit tampil',
       ContentSlideType.berita => null,
+      ContentSlideType.petugas => null,
     };
 
     final isGambarDenganPreview =

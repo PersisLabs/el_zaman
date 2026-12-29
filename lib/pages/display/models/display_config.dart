@@ -6,6 +6,10 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 
+import 'petugas.dart';
+
+export 'petugas.dart';
+
 // ─── Enum ─────────────────────────────────────────────────────────
 
 /// Urutan disimpan sebagai index — tema baru selalu ditambah di AKHIR.
@@ -79,7 +83,7 @@ extension DisplayLayoutTemplateExt on DisplayLayoutTemplate {
 /// PENTING: `gambar` ditaruh di AKHIR enum (bukan disisipkan di tengah)
 /// supaya index `berita` (dipakai untuk serialisasi toJson/fromJson)
 /// tidak bergeser dan merusak data lama yang sudah tersimpan.
-enum ContentSlideType { teks, video, berita, gambar }
+enum ContentSlideType { teks, video, berita, gambar, petugas }
 
 // ─── Extensions ───────────────────────────────────────────────────
 
@@ -161,6 +165,7 @@ extension ContentSlideTypeExt on ContentSlideType {
         ContentSlideType.video => 'Video (URL)',
         ContentSlideType.berita => 'Berita PERSIS (Otomatis)',
         ContentSlideType.gambar => 'Gambar',
+        ContentSlideType.petugas => 'Petugas Salat (Otomatis)',
       };
 
   IconData get icon => switch (this) {
@@ -168,6 +173,7 @@ extension ContentSlideTypeExt on ContentSlideType {
         ContentSlideType.video => Icons.smart_display_outlined,
         ContentSlideType.berita => Icons.newspaper_outlined,
         ContentSlideType.gambar => Icons.image_outlined,
+        ContentSlideType.petugas => Icons.record_voice_over_outlined,
       };
 }
 
@@ -332,6 +338,11 @@ class DisplayConfig {
   final String? backgroundImagePath; // path foto lokal
   final LatarBawaan latarBawaan; // dipakai bila background = fotoBawaan
 
+  // Petugas salat (imam & khatib)
+  final bool petugasAktif; // tampilkan di layar
+  final List<PetugasJumat> jadwalJumat;
+  final Map<String, String> imamRawatib; // nama salat → nama imam
+
   // Konten panel
   final bool showBayanganKiblat;
   final bool showRashdulQiblat;
@@ -427,6 +438,9 @@ class DisplayConfig {
     this.theme = DisplayThemeMode.terang,
     this.background = DisplayBackground.fotoBawaan,
     this.latarBawaan = LatarBawaan.menara,
+    this.petugasAktif = true,
+    this.jadwalJumat = const [],
+    this.imamRawatib = const {},
     this.orientation = DisplayOrientation.landscape,
     this.backgroundImagePath,
     this.showBayanganKiblat = true,
@@ -467,6 +481,9 @@ class DisplayConfig {
     DisplayOrientation? orientation,
     String? backgroundImagePath,
     LatarBawaan? latarBawaan,
+    bool? petugasAktif,
+    List<PetugasJumat>? jadwalJumat,
+    Map<String, String>? imamRawatib,
     bool? showBayanganKiblat,
     bool? showRashdulQiblat,
     bool? showRealtimeSunMoon,
@@ -506,6 +523,9 @@ class DisplayConfig {
         orientation: orientation ?? this.orientation,
         backgroundImagePath: backgroundImagePath ?? this.backgroundImagePath,
         latarBawaan: latarBawaan ?? this.latarBawaan,
+        petugasAktif: petugasAktif ?? this.petugasAktif,
+        jadwalJumat: jadwalJumat ?? this.jadwalJumat,
+        imamRawatib: imamRawatib ?? this.imamRawatib,
         showBayanganKiblat: showBayanganKiblat ?? this.showBayanganKiblat,
         showRashdulQiblat: showRashdulQiblat ?? this.showRashdulQiblat,
         showRealtimeSunMoon: showRealtimeSunMoon ?? this.showRealtimeSunMoon,
@@ -548,6 +568,9 @@ class DisplayConfig {
         'orientation': orientation.index,
         'backgroundImagePath': backgroundImagePath,
         'latarBawaan': latarBawaan.id,
+        'petugasAktif': petugasAktif,
+        'jadwalJumat': jadwalJumat.map((e) => e.toJson()).toList(),
+        'imamRawatib': imamRawatib,
         'showBayanganKiblat': showBayanganKiblat,
         'showRashdulQiblat': showRashdulQiblat,
         'showRealtimeSunMoon': showRealtimeSunMoon,
@@ -586,6 +609,20 @@ class DisplayConfig {
         orientation: DisplayOrientation.values[j['orientation'] as int? ?? 0],
         backgroundImagePath: j['backgroundImagePath'] as String?,
         latarBawaan: LatarBawaan.dariId(j['latarBawaan'] as String?),
+        petugasAktif: j['petugasAktif'] as bool? ?? true,
+        jadwalJumat: [
+          for (final e in (j['jadwalJumat'] as List<dynamic>? ?? []))
+            if (e is Map<String, dynamic>) PetugasJumat.fromJson(e),
+        ].whereType<PetugasJumat>().toList()
+          ..sort((a, b) => a.tanggal.compareTo(b.tanggal)),
+        imamRawatib: {
+          for (final MapEntry(:key, :value)
+              in ((j['imamRawatib'] as Map?) ?? const {}).entries)
+            if (waktuImamRawatib.contains(key) &&
+                value is String &&
+                value.trim().isNotEmpty)
+              key as String: value.trim(),
+        },
         showBayanganKiblat: j['showBayanganKiblat'] as bool? ?? true,
         showRashdulQiblat: j['showRashdulQiblat'] as bool? ?? true,
         showRealtimeSunMoon: j['showRealtimeSunMoon'] as bool? ?? true,
@@ -650,10 +687,14 @@ class IqamahCountdownState {
   final Duration sisa;
   final bool isJumat;
 
+  /// Nama waktu salat (Subuh, Zuhur, ...) — untuk menampilkan imamnya.
+  final String namaSalat;
+
   const IqamahCountdownState({
     required this.label,
     required this.sisa,
     required this.isJumat,
+    this.namaSalat = '',
   });
 }
 
@@ -713,6 +754,7 @@ IqamahCountdownState? computeIqamahState({
         label: pakaiJumat ? 'Menjelang Salat Jumat' : 'Iqamah $nama',
         sisa: target.difference(now),
         isJumat: pakaiJumat,
+        namaSalat: nama,
       );
     }
   }

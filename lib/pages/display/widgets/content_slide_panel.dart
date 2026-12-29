@@ -91,7 +91,22 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
         type: ContentSlideType.berita,
       ));
     }
+    if (_adaPetugas(DateTime.now())) {
+      items.add(const ContentSlideItem(
+        id: '__petugas_otomatis__',
+        type: ContentSlideType.petugas,
+      ));
+    }
     return items;
+  }
+
+  /// Slide petugas tampil bila ada jadwal Jumat terdekat atau imam
+  /// rawatib yang sudah diisi.
+  bool _adaPetugas(DateTime now) {
+    final c = widget.config;
+    if (!c.petugasAktif) return false;
+    return jumatTerdekat(c.jadwalJumat, now) != null ||
+        c.imamRawatib.values.any((v) => v.trim().isNotEmpty);
   }
 
   int _durationForSlide(ContentSlideItem slide) {
@@ -135,8 +150,19 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
       // putaran penuh selesai. Berlaku juga untuk kasus 1 slide saja
       // (nextIndex selalu 0 → tetap "menyelesaikan putaran" setiap
       // durasinya, supaya sequencer bisa lanjut ke panel berikutnya).
-      final nextIndex = (_index + 1) % _slides.length;
-      setState(() => _index = nextIndex);
+      // Segarkan daftar slide: jadwal petugas bergantung tanggal (slide
+      // Jumat hilang sendiri setelah Jumatnya lewat).
+      final segar = _buildActiveSlides();
+      if (segar.isEmpty) {
+        setState(() => _slides = segar);
+        widget.onCycleComplete?.call();
+        return;
+      }
+      final nextIndex = (_index + 1) % segar.length;
+      setState(() {
+        _slides = segar;
+        _index = nextIndex;
+      });
       if (nextIndex == 0) {
         widget.onCycleComplete?.call();
       }
@@ -172,6 +198,7 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
           ContentSlideType.video => _buildVideoSlide(slide),
           ContentSlideType.berita => _buildBeritaSlide(),
           ContentSlideType.gambar => _buildGambarSlide(slide),
+          ContentSlideType.petugas => _buildPetugasSlide(),
         },
       ),
     );
@@ -376,6 +403,155 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
   }
 
   // ── Slide: Berita Harian PERSIS ───────────────────────────────
+
+  // ── Slide: Petugas salat (khatib & imam) ──────────────────────
+  Widget _buildPetugasSlide() {
+    final c = widget.config;
+    final now = DateTime.now();
+    final jumat = jumatTerdekat(c.jadwalJumat, now);
+    final imam = [
+      for (final w in waktuImamRawatib)
+        if ((c.imamRawatib[w] ?? '').trim().isNotEmpty) (w, c.imamRawatib[w]!),
+    ];
+    final ink = widget.foregroundColor == Colors.white
+        ? Iluminasi.ivory
+        : widget.foregroundColor;
+    final aksen = widget.accentColor;
+
+    Widget judul(String t, String? sub) => Column(children: [
+          Text(t,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: Iluminasi.serif,
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+                color: aksen,
+                height: 1.2,
+              )),
+          if (sub != null)
+            Text(sub,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontFamily: Iluminasi.sans,
+                    fontSize: 13,
+                    color: ink.withValues(alpha: 0.75))),
+          const SizedBox(height: 8),
+          SizedBox(
+              width: 160,
+              child:
+                  GoldRule(starSize: 8, color: aksen.withValues(alpha: 0.9))),
+          const SizedBox(height: 10),
+        ]);
+
+    Widget baris(String peran, String nama, {double besar = 24}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(children: [
+            Text(peran,
+                style: TextStyle(
+                  fontFamily: Iluminasi.sans,
+                  fontSize: 12.5,
+                  letterSpacing: 0.4,
+                  color: ink.withValues(alpha: 0.7),
+                )),
+            Text(nama,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: Iluminasi.serif,
+                  fontSize: besar,
+                  fontWeight: FontWeight.w700,
+                  color: ink,
+                  height: 1.2,
+                )),
+          ]),
+        );
+
+    final kolom = <Widget>[];
+    if (jumat != null) {
+      final hariIni = DateTime(now.year, now.month, now.day);
+      kolom.add(Column(mainAxisSize: MainAxisSize.min, children: [
+        judul(
+          'Petugas Jumat',
+          jumat.tanggal == hariIni
+              ? 'Hari ini · ${formatTanggalPanjang(jumat.tanggal)}'
+              : formatTanggalPanjang(jumat.tanggal),
+        ),
+        if (jumat.khatib.trim().isNotEmpty)
+          baris('Khatib', jumat.khatib, besar: 30),
+        if (jumat.imam.trim().isNotEmpty) baris('Imam', jumat.imam),
+        if (jumat.muadzin.trim().isNotEmpty) baris('Muadzin', jumat.muadzin),
+        if (jumat.tema.trim().isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('“${jumat.tema.trim()}”',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: Iluminasi.serif,
+                fontSize: 18,
+                fontStyle: FontStyle.italic,
+                color: ink.withValues(alpha: 0.9),
+              )),
+        ],
+      ]));
+    }
+    if (imam.isNotEmpty) {
+      kolom.add(Column(mainAxisSize: MainAxisSize.min, children: [
+        judul('Imam Salat', null),
+        for (final (w, n) in imam)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(
+                width: 74,
+                child: Text(w,
+                    style: TextStyle(
+                      fontFamily: Iluminasi.sans,
+                      fontSize: 14,
+                      color: aksen,
+                      fontWeight: FontWeight.w600,
+                    )),
+              ),
+              Text(n,
+                  style: TextStyle(
+                    fontFamily: Iluminasi.serif,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w700,
+                    color: ink,
+                  )),
+            ]),
+          ),
+      ]));
+    }
+    if (kolom.isEmpty) return const SizedBox.shrink();
+
+    return Center(
+      child: IlluminatedFrame(
+        color: Iluminasi.gold,
+        radius: 4,
+        fill: c.theme.isLight
+            ? Iluminasi.kartuZamrud
+            : Colors.black.withValues(alpha: 0.5),
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (i, k) in kolom.indexed) ...[
+                if (i > 0)
+                  Container(
+                    width: 1,
+                    height: 180,
+                    margin: const EdgeInsets.symmetric(horizontal: 36),
+                    color: Iluminasi.gold.withValues(alpha: 0.4),
+                  ),
+                k,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildBeritaSlide() {
     final shadow = _readableTextShadow();

@@ -68,11 +68,12 @@
 
   /* ── Kontrol ────────────────────────────── */
   label.f { display: block; font-size: 13px; color: var(--abu); margin: 14px 0 6px; }
-  input[type=text], input[type=url], input[type=number], textarea, select {
+  input[type=text], input[type=url], input[type=number], input[type=date], textarea, select {
     width: 100%; padding: 11px 12px; border: 1px solid var(--garis); border-radius: 10px;
     background: #FFFDF8;
   }
   textarea { min-height: 76px; resize: vertical; }
+  label.f > input[type=date] { display: block; margin-top: 6px; color: var(--tinta); font: inherit; }
   input:focus, textarea:focus, select:focus { border-color: var(--emas); outline: none; box-shadow: 0 0 0 3px rgba(201,165,76,.25); }
 
   .baris { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #F1ECE0; }
@@ -200,7 +201,7 @@ const TEMA = [
   { n: "Terang (Gading)", bg: "#F3EDDD", ket: "Pita gading, tinta hijau", terang: true },
 ];
 const LATAR_BAWAAN = [["masjid_menara", "Menara Kembar"], ["masjid_kubah_emas", "Kubah Emas"], ["masjid_tropis", "Masjid Tropis"]];
-const JENIS = { 0: "Kutipan", 1: "Video", 2: "Berita PERSIS", 3: "Gambar" };
+const JENIS = { 0: "Kutipan", 1: "Video", 2: "Berita PERSIS", 3: "Gambar", 4: "Petugas" };
 
 // PIN dari kode QR (#pin=123456) → simpan, lalu hapus dari alamat.
 (function () {
@@ -387,7 +388,7 @@ function pilihBerkas(accept, cb) {
 function render() {
   const y = window.scrollY;
   const m = $("#layarUtama"); m.replaceChildren(
-    bagianMasjid(), bagianTampilan(), bagianSalat(), bagianSuara(), bagianTeks(), bagianSlide(), bagianPanel());
+    bagianMasjid(), bagianTampilan(), bagianSalat(), bagianSuara(), bagianPetugas(), bagianTeks(), bagianSlide(), bagianPanel());
   window.scrollTo(0, y);
 }
 
@@ -518,7 +519,7 @@ function berkasAudio(label, k) {
 
 function bagianTeks() {
   const items = cfg.runningTextItems || [];
-  const ubahItem = (i, patch, renderUlang) => { cfg.runningTextItems = items.map((x, j) => (j === i ? { ...x, ...patch } : x)); tandai(); if (renderUlang) render(); };
+  const ubahItem = (i, patch, renderUlang) => { cfg.runningTextItems = cfg.runningTextItems.map((x, j) => (j === i ? { ...x, ...patch } : x)); tandai(); if (renderUlang) render(); };
   const contoh = el("div", { class: "contoh-rt", style: `background:${keHex(cfg.runningTextBgColor)};color:${keHex(cfg.runningTextColor)}` },
     items.filter((x) => x.aktif).map((x) => x.teks).join("   ✦   ") || "Contoh teks berjalan");
   return bagian("teks", "Teks Berjalan", "Pengumuman di bagian bawah layar", [
@@ -544,9 +545,64 @@ function bagianTeks() {
   ]);
 }
 
+// ═══ Imam & khatib ════════════════════════════════════════════════
+const HARI = ["Ahad", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+const isoTanggal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const dariIso = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const tanggalPanjang = (s) => { const d = dariIso(s); return `${HARI[d.getDay()]}, ${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}`; };
+function jumatBerikutnya(daftar) {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  while (d.getDay() !== 5) d.setDate(d.getDate() + 1);
+  const terisi = new Set(daftar.map((x) => x.tanggal));
+  while (terisi.has(isoTanggal(d))) d.setDate(d.getDate() + 7);
+  return isoTanggal(d);
+}
+
+function bagianPetugas() {
+  const daftar = cfg.jadwalJumat || [];
+  const hariIni = isoTanggal(new Date());
+  // Selalu dari cfg terbaru: beberapa kolom bisa diubah sebelum render ulang.
+  const ubah = (i, patch, renderUlang) => { cfg.jadwalJumat = cfg.jadwalJumat.map((x, j) => (j === i ? { ...x, ...patch } : x)); tandai(); if (renderUlang) render(); };
+  const urutkan = () => { cfg.jadwalJumat = [...cfg.jadwalJumat].sort((a, b) => a.tanggal.localeCompare(b.tanggal)); };
+  const imam = cfg.imamRawatib || {};
+  const adaLewat = daftar.some((x) => x.tanggal < hariIni);
+  return bagian("petugas", "Imam & Khatib", "Petugas Jumat dan imam salat lima waktu", [
+    saklarCfg("Tampilkan di layar", "Slide petugas, nama imam saat iqamah, khatib saat Jumat", "petugasAktif"),
+    el("div", { class: "sub" }, "Petugas Jumat"),
+    daftar.length ? daftar.map((x, i) => {
+      const lewat = x.tanggal < hariIni;
+      const tgl = el("input", { type: "date", "aria-label": "Tanggal Jumat", onchange: (e) => {
+        if (!e.target.value) return;
+        if (dariIso(e.target.value).getDay() !== 5) { pesan("Pilih tanggal hari Jumat.", true); e.target.value = x.tanggal; return; }
+        ubah(i, { tanggal: e.target.value }); urutkan(); render();
+      } });
+      tgl.value = x.tanggal;
+      return el("div", { class: "item" + (lewat ? " mati" : "") },
+        el("div", { class: "item-kepala" }, el("span", { class: "jenis" }, tanggalPanjang(x.tanggal) + (lewat ? " (lewat)" : "")),
+          el("div", { class: "alat" },
+            el("button", { class: "ikon", type: "button", "aria-label": "Hapus", title: "Hapus", onclick: () => { if (confirm("Hapus jadwal Jumat ini?")) { cfg.jadwalJumat = daftar.filter((_, j) => j !== i); tandai(); render(); } } }, "🗑"))),
+        el("label", { class: "f" }, "Tanggal", tgl),
+        input("Khatib", x.khatib, (v) => ubah(i, { khatib: v })),
+        input("Imam", x.imam, (v) => ubah(i, { imam: v })),
+        input("Muadzin (opsional)", x.muadzin, (v) => ubah(i, { muadzin: v })),
+        input("Tema khutbah (opsional)", x.tema, (v) => ubah(i, { tema: v })));
+    }) : el("div", { class: "kosong" }, "Belum ada jadwal Jumat. Layar menampilkannya sepekan sebelum hari Jumat."),
+    el("div", { class: "deret" },
+      el("button", { class: "tombol", type: "button", onclick: () => {
+        cfg.jadwalJumat = [...daftar, { id: uuid(), tanggal: jumatBerikutnya(daftar), khatib: "", imam: "", muadzin: "", tema: "" }];
+        urutkan(); tandai(); terbuka.add("petugas"); render();
+      } }, "+ Tambah Jumat"),
+      adaLewat && el("button", { class: "tombol", type: "button", onclick: () => { cfg.jadwalJumat = daftar.filter((x) => x.tanggal >= hariIni); tandai(); render(); } }, "Hapus yang sudah lewat")),
+    el("div", { class: "sub" }, "Imam salat lima waktu"),
+    WAKTU.map((w) => input(`Imam ${w}`, imam[w], (v) => { cfg.imamRawatib = { ...(cfg.imamRawatib || {}), [w]: v }; tandai(); }, { ph: "Kosongkan bila tidak ada imam tetap" })),
+    el("p", { class: "catatan" }, "Imam Zuhur di hari Jumat memakai imam dari jadwal Jumat."),
+  ]);
+}
+
 function bagianSlide() {
   const items = cfg.contentSlideItems || [];
-  const ubah = (i, patch, renderUlang) => { cfg.contentSlideItems = items.map((x, j) => (j === i ? { ...x, ...patch } : x)); tandai(); if (renderUlang) render(); };
+  const ubah = (i, patch, renderUlang) => { cfg.contentSlideItems = cfg.contentSlideItems.map((x, j) => (j === i ? { ...x, ...patch } : x)); tandai(); if (renderUlang) render(); };
   const pindah = (i, d) => { const l = [...items]; [l[i], l[i + d]] = [l[i + d], l[i]]; cfg.contentSlideItems = l; tandai(); render(); };
   const tambah = (item) => { cfg.contentSlideItems = [...items, { id: uuid(), aktif: true, ...item }]; tandai(); terbuka.add("slide"); render(); };
 

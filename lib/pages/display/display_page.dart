@@ -299,9 +299,9 @@ class _DisplayPageState extends State<DisplayPage> {
   }
 
   Future<void> _hitungData() async {
-    if (_isCalculating) return;
     final loc = context.read<LocationProvider>();
     final settings = context.read<SettingsProvider>();
+    if (_isCalculating) return;
     if (!loc.ready) return;
 
     final tz = settings.useDST ? loc.timezoneOffset + 1 : loc.timezoneOffset;
@@ -350,8 +350,8 @@ class _DisplayPageState extends State<DisplayPage> {
         // supaya tidak terdengar dobel.
         adzanBersuara: !_config.azanSuaraAktif,
       ));
-    } catch (e) {
-      debugPrint('❌ Display hitung error: $e');
+    } catch (e, st) {
+      debugPrint('❌ Display hitung error: $e $st');
     } finally {
       if (mounted) setState(() => _isCalculating = false);
     }
@@ -610,6 +610,64 @@ class _DisplayPageState extends State<DisplayPage> {
     };
   }
 
+  /// Baris petugas di layar azan/iqamah: "Khatib · Imam" untuk Jumat,
+  /// "Imam" untuk salat lain. Kosong bila belum diisi / dimatikan.
+  Widget _petugasFullscreen({required String nama, required bool jumat}) {
+    if (!_config.petugasAktif) return const SizedBox.shrink();
+    const darkText = Color(0xFF1A2B2A);
+    const goldInk = Color(0xFF7A5A1E);
+    final bagian = <(String, String)>[];
+    if (jumat) {
+      final j = jumatTerdekat(_config.jadwalJumat, _now);
+      final hariIni = DateTime(_now.year, _now.month, _now.day);
+      if (j != null && j.tanggal == hariIni) {
+        if (j.khatib.trim().isNotEmpty) bagian.add(('Khatib', j.khatib.trim()));
+        if (j.imam.trim().isNotEmpty) bagian.add(('Imam', j.imam.trim()));
+      }
+    } else {
+      final imam = imamUntuk(
+        nama: nama,
+        now: _now,
+        jadwalJumat: _config.jadwalJumat,
+        imamRawatib: _config.imamRawatib,
+      );
+      if (imam != null) bagian.add(('Imam', imam));
+    }
+    if (bagian.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 28,
+        runSpacing: 4,
+        children: [
+          for (final (peran, n) in bagian)
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                  text: '$peran  ',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 15,
+                    color: darkText.withValues(alpha: 0.6),
+                  ),
+                ),
+                TextSpan(
+                  text: n,
+                  style: const TextStyle(
+                    fontFamily: 'Amiri',
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    color: goldInk,
+                  ),
+                ),
+              ]),
+            ),
+        ],
+      ),
+    );
+  }
+
   // ── Fullscreen Jendela Azan ────────────────────────────────────
   Widget _buildAzanFullscreen(AzanWindowState azan) {
     const darkText = Color(0xFF1A2B2A);
@@ -660,6 +718,7 @@ class _DisplayPageState extends State<DisplayPage> {
               ),
             ),
           ],
+          if (azan.isJumat) _petugasFullscreen(nama: 'Zuhur', jumat: true),
           const SizedBox(height: 32),
           Text(
             'Mari bersiap melaksanakan ibadah salat',
@@ -728,6 +787,7 @@ class _DisplayPageState extends State<DisplayPage> {
               ),
             ),
           ],
+          _petugasFullscreen(nama: iqamah.namaSalat, jumat: iqamah.isJumat),
           const SizedBox(height: 32),
           FixedDigits(
             '${mins.toString().padLeft(2, '0')}:'

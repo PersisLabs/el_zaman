@@ -58,6 +58,9 @@ maupun portrait.
 - **Panel konten media**: kata mutiara, hadits/ayat Al-Qur'an, video (YouTube atau URL),
   gambar, dan berita harian otomatis dari persis.or.id.
 - **Teks berjalan** untuk pengumuman di bagian bawah layar.
+- **Imam & khatib**: jadwal petugas Jumat per tanggal (khatib, imam, muadzin, tema khutbah) dan
+  imam salat lima waktu. Tampil sebagai slide sepekan sebelum Jumat, dan nama imam/khatib
+  muncul di layar azan, iqamah, serta hitung mundur khutbah. Bisa diisi dari aplikasi atau HP.
 - **Mudah dibaca dari jauh**: jadwal salat besar (±1/4 tinggi layar), waktu salat berikutnya
   ditandai blok emas lengkap dengan hitung mundurnya.
 - **Tampilan yang bisa diatur**: orientasi landscape/portrait, dua template layout (Klasik
