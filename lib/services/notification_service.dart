@@ -96,7 +96,7 @@ class NotificationService {
       );
 
       await _notifications.initialize(
-        initSettings,
+        settings: initSettings,
         onDidReceiveNotificationResponse: _onNotificationTap,
       );
       debugPrint('✅ [NOTIF] Plugin initialized');
@@ -268,11 +268,11 @@ class NotificationService {
 
     try {
       await _notifications.zonedSchedule(
-        id,
-        '🕌 Waktu $namaWaktu',
-        'Telah masuk waktu shalat $namaWaktu',
-        scheduledTime,
-        NotificationDetails(
+        id: id,
+        title: '🕌 Waktu $namaWaktu',
+        body: 'Telah masuk waktu shalat $namaWaktu',
+        scheduledDate: scheduledTime,
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             _adzanChannelId,
             _adzanChannelName,
@@ -297,8 +297,6 @@ class NotificationService {
         ),
         // ✅ Exact scheduling - matchDateTimeComponents DIHAPUS agar jadwal akurat
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
       );
       debugPrint('✅ [NOTIF] Scheduled adzan: $namaWaktu');
     } catch (e, stack) {
@@ -323,11 +321,11 @@ class NotificationService {
 
     try {
       await _notifications.zonedSchedule(
-        id,
-        '⏰ $namaWaktu',
-        pesan,
-        scheduledTime,
-        NotificationDetails(
+        id: id,
+        title: '⏰ $namaWaktu',
+        body: pesan,
+        scheduledDate: scheduledTime,
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             _silentChannelId,
             _silentChannelName,
@@ -347,8 +345,6 @@ class NotificationService {
         ),
         // ✅ Exact scheduling - matchDateTimeComponents DIHAPUS agar jadwal akurat
         androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
       );
       debugPrint('✅ [NOTIF] Scheduled silent: $namaWaktu');
     } catch (e, stack) {
@@ -386,7 +382,7 @@ class NotificationService {
   }
 
   Future<void> cancel(int id) async {
-    await _notifications.cancel(id);
+    await _notifications.cancel(id: id);
     debugPrint('🗑️ [NOTIF] Cancelled id: $id');
   }
 
