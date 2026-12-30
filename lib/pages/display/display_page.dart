@@ -32,11 +32,6 @@ import 'services/display_prefs.dart';
 import 'services/remote_config_server.dart';
 import 'widgets/display_background_layer.dart';
 import 'widgets/ornaments.dart';
-import 'zones/header_zone.dart';
-import 'zones/salat_bar_zone.dart';
-import 'zones/running_text_zone.dart';
-import 'panels/info_panel.dart';
-import 'widgets/content_slide_panel.dart';
 import 'templates/klasik_template.dart';
 import 'templates/sidebar_jam_template.dart';
 
@@ -402,8 +397,13 @@ class _DisplayPageState extends State<DisplayPage> {
     // perlu warna dasar berbeda.
     final isKlasikEffective =
         !isLand || cfg.layoutTemplate == DisplayLayoutTemplate.klasik;
-    final pageBgColor =
-        isKlasikEffective || th.isLight ? th.background : Colors.black;
+    // Layar Minimalis (Klasik & portrait) selalu terang: kartu putih di
+    // atas foto yang tidak digelapkan.
+    final cfgLatar =
+        isKlasikEffective ? cfg.copyWith(theme: DisplayThemeMode.terang) : cfg;
+    final pageBgColor = isKlasikEffective
+        ? DisplayThemeMode.terang.background
+        : (th.isLight ? th.background : Colors.black);
 
     final overscan = DeviceProfile.isTv ? cfg.tvOverscan.fraction : 0.0;
     final overscanPadding = EdgeInsets.symmetric(
@@ -467,7 +467,8 @@ class _DisplayPageState extends State<DisplayPage> {
               // Jam landscape menggambar background sendiri di dalam
               // kolom kontennya (lihat SidebarJamTemplate).
               if (!isSidebarJamLandscape)
-                DisplayBackgroundLayer(config: cfg, pageBgColor: pageBgColor),
+                DisplayBackgroundLayer(
+                    config: cfgLatar, pageBgColor: pageBgColor),
 
               // ── Konten di dalam margin aman overscan (khusus TV). Latar ──
               // di atas tetap memenuhi layar, jadi tepi yang terpotong TV
@@ -816,63 +817,19 @@ class _DisplayPageState extends State<DisplayPage> {
     );
   }
 
-  // ── Portrait (selalu mewakili identitas "Klasik") ──────────────
-  // Belum dipecah ke templates/ karena tidak terikat pada
-  // layoutTemplate (dipakai untuk SEMUA template saat portrait).
-  // Kalau nanti ada template yang butuh portrait beda, baru relevan
-  // dipecah jadi portrait_template.dart tersendiri.
+  // ── Portrait: layar Minimalis versi tegak (kotak kanan di tengah) ─
+  // dipakai untuk SEMUA template saat layar tegak.
   Widget _buildPortrait(
       DisplayConfig cfg, DisplayThemeMode th, LocationProvider loc) {
-    return Column(children: [
-      HeaderZone(
-        now: _now,
-        config: cfg,
-        tanggalHijriah: _tanggalHijriah,
-        locationName: loc.locationName,
-        compact: true,
-        latitude: loc.latitude,
-        longitude: loc.longitude,
-        elevation: loc.elevation,
-      ),
-      Expanded(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                flex: 3,
-                child: InfoPanel(
-                  key: ValueKey(_infoPanelKey),
-                  now: _now,
-                  config: cfg,
-                  waktuSalat: _waktuSalat,
-                  compact: true,
-                ),
-              ),
-              Expanded(
-                flex: 2,
-                child: ContentSlidePanel(
-                  key: ValueKey('content_portrait_$_infoPanelKey'),
-                  config: cfg,
-                  foregroundColor: Colors.white,
-                  accentColor: th.activeColor,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      SalatBarZone(
-        waktuSalat: _waktuSalat,
-        now: _now,
-        config: cfg,
-        compact: true,
-        height: (MediaQuery.of(context).size.height * 0.13)
-            .clamp(SalatBarZone.heightFor(compact: true), 170.0),
-      ),
-      if (cfg.runningTextAktif) RunningTextZone(config: cfg),
-    ]);
+    return KlasikTemplate(
+      now: _now,
+      config: cfg,
+      waktuSalat: _waktuSalat,
+      tanggalHijriah: _tanggalHijriah,
+      loc: loc,
+      infoPanelKey: _infoPanelKey,
+      portrait: true,
+    );
   }
 }
 

@@ -434,7 +434,7 @@ function bagianMasjid() {
 function bagianTampilan() {
   const isi = [
     el("div", { class: "sub" }, "Template"),
-    pilihan([[0, "Klasik"], [1, "Sidebar & Jam Analog"]], cfg.layoutTemplate, (v) => set("layoutTemplate", v)),
+    pilihan([[0, "Minimalis"], [1, "Sidebar & Jam Analog"]], cfg.layoutTemplate, (v) => set("layoutTemplate", v)),
     el("div", { class: "sub" }, "Tema warna"),
     el("div", { class: "tema" }, TEMA.map((t, i) => el("button", { type: "button", class: t.terang ? "terang" : "", style: `background:${t.bg}`, "aria-pressed": String(cfg.theme === i),
       onclick: (e) => { set("theme", i); for (const b of e.currentTarget.parentElement.children) b.setAttribute("aria-pressed", String(b === e.currentTarget)); } },

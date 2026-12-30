@@ -25,9 +25,10 @@ maupun portrait.
 
 ## Screenshot
 
-**Template Klasik**: tema Terang (Gading), foto bawaan Menara Kembar
+**Layar Minimalis** (bawaan): kartu putih di atas foto masjid, strip info bergiliran, dan kotak
+kanan untuk gerhana yang terlihat serta berita persis.or.id
 
-![Template Klasik](docs/screenshots/display_klasik.png)
+![Layar Minimalis](docs/screenshots/display_klasik.png)
 
 **Template Sidebar & Jam Analog**: tema Terang (Gading), foto bawaan Masjid Tropis
 
@@ -35,7 +36,7 @@ maupun portrait.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/display_portrait.png" alt="Mode portrait" width="240"><br><sub>Mode portrait — tema Navy Islamic</sub></td>
+    <td align="center"><img src="docs/screenshots/display_portrait.png" alt="Mode portrait" width="240"><br><sub>Mode portrait</sub></td>
     <td align="center"><img src="docs/screenshots/settings.png" alt="Halaman pengaturan" width="240"><br><sub>Halaman pengaturan</sub></td>
     <td align="center"><img src="docs/screenshots/tampilan.png" alt="Pengaturan tampilan" width="240"><br><sub>Pengaturan tampilan</sub></td>
   </tr>
@@ -53,8 +54,12 @@ maupun portrait.
   (termasuk azan Subuh terpisah), plus bunyi tanda saat hitung mundur iqamah selesai.
 - **Atur dari HP**: semua pengaturan layar bisa diubah dari browser HP/laptop di Wi-Fi yang
   sama, termasuk mengunggah gambar slide dan foto latar dari galeri HP, tanpa remote TV.
-- **Panel info astronomi** yang tampil bergantian: bayangan kiblat, Rashdul Qiblat, posisi
-  Matahari & Bulan, info gerhana, dan hitung mundur hari besar Islam.
+- **Strip info falak** yang bergiliran di atas jadwal: bayangan kiblat hari ini, arah kiblat
+  masjid, Rashdul Qiblat & antipoda Ka'bah, hitung mundur Awal Ramadhan, Idul Fitri, dan Idul
+  Adha, gerhana yang tidak terlihat dari lokasi masjid, terbit/transit/terbenam Bulan, serta
+  posisi Bulan & Matahari (azimut, tinggi, asensiorekta, deklinasi).
+- **Kotak kanan**: gerhana bulan/matahari yang terlihat dari lokasi masjid lengkap dengan
+  waktu kontaknya, lalu berita dan konten lain bergiliran. Bila kosong, kotak disembunyikan.
 - **Panel konten media**: kata mutiara, hadits/ayat Al-Qur'an, video (YouTube atau URL),
   gambar, dan berita terbaru dari persis.or.id (foto, judul, ringkasan, dan kode QR ke
   artikelnya; bergiliran tiap slide, tetap tampil dari cache saat internet putus).
@@ -62,12 +67,11 @@ maupun portrait.
 - **Imam & khatib**: jadwal petugas Jumat per tanggal (khatib, imam, muadzin, tema khutbah) dan
   imam salat lima waktu. Tampil sebagai slide sepekan sebelum Jumat, dan nama imam/khatib
   muncul di layar azan, iqamah, serta hitung mundur khutbah. Bisa diisi dari aplikasi atau HP.
-- **Mudah dibaca dari jauh**: jadwal salat besar (±1/4 tinggi layar), waktu salat berikutnya
-  ditandai blok emas lengkap dengan hitung mundurnya.
-- **Tampilan yang bisa diatur**: orientasi landscape/portrait, dua template layout (Klasik
-  serta Sidebar & Jam Analog), lima tema warna (Terang (Gading) sebagai bawaan, Dark Masjid,
-  Green PERSIS, Navy Islamic, Purple Royal), dan latar warna tema, tiga foto masjid bawaan,
-  atau foto masjid sendiri.
+- **Mudah dibaca dari jauh**: jam dan jadwal salat besar di kartu putih kontras tinggi, waktu
+  salat berikutnya ditandai blok hijau lengkap dengan hitung mundurnya.
+- **Tampilan yang bisa diatur**: orientasi landscape/portrait, dua template layout (Minimalis
+  sebagai bawaan, serta Sidebar & Jam Analog dengan lima tema warna), dan latar warna tema,
+  tiga foto masjid bawaan, atau foto masjid sendiri.
 - **Lokasi** dari GPS, pencarian lokasi, atau input koordinat manual.
 - **Tiga bahasa**: Indonesia, Inggris, dan Arab.
 

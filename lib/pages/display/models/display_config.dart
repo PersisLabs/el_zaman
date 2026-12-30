@@ -73,7 +73,7 @@ extension TvOverscanExt on TvOverscan {
 
 extension DisplayLayoutTemplateExt on DisplayLayoutTemplate {
   String get label => switch (this) {
-        DisplayLayoutTemplate.klasik => 'Klasik',
+        DisplayLayoutTemplate.klasik => 'Minimalis',
         DisplayLayoutTemplate.sidebarJam => 'Sidebar & Jam Analog',
       };
 }

@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import '../models/display_config.dart';
+import '../widgets/minimalis.dart';
 import '../widgets/ornaments.dart';
 import 'dart:async';
 
 class RunningTextZone extends StatefulWidget {
   final DisplayConfig config;
 
-  const RunningTextZone({super.key, required this.config});
+  /// Layar Minimalis: pita toska polos, huruf sans.
+  final bool minimalis;
+
+  const RunningTextZone(
+      {super.key, required this.config, this.minimalis = false});
 
   @override
   State<RunningTextZone> createState() => _RunningTextZoneState();
@@ -77,10 +82,16 @@ class _RunningTextZoneState extends State<RunningTextZone> {
   @override
   Widget build(BuildContext context) {
     final text = _fullText;
-    final bgCol = widget.config.runningTextBgColor;
+    final mini = widget.minimalis;
+    // Warna bawaan (hijau tua) diganti toska di layar Minimalis; warna
+    // pilihan pengguna tetap dihormati.
+    final bgCol =
+        mini && widget.config.runningTextBgColor.toARGB32() == 0xFF0D3B1F
+            ? Minimalis.toska
+            : widget.config.runningTextBgColor;
     final txCol = widget.config.runningTextColor;
     final style = TextStyle(
-      fontFamily: Iluminasi.serif,
+      fontFamily: mini ? Minimalis.sans : Iluminasi.serif,
       fontSize: 18,
       height: 1.3,
       color: txCol,
@@ -93,10 +104,12 @@ class _RunningTextZoneState extends State<RunningTextZone> {
       height: 38,
       decoration: BoxDecoration(
         color: bgCol,
-        border: Border(
-          top: BorderSide(
-              color: Iluminasi.gold.withValues(alpha: 0.6), width: 1),
-        ),
+        border: mini
+            ? null
+            : Border(
+                top: BorderSide(
+                    color: Iluminasi.gold.withValues(alpha: 0.6), width: 1),
+              ),
       ),
       child: LayoutBuilder(builder: (context, c) {
         // Ulangi teks sampai minimal 2x lebar layar, supaya selalu ada

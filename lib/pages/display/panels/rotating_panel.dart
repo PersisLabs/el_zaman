@@ -65,8 +65,65 @@ class GerhanaKontak {
 
 // ─── PanelStaticData ─────────────────────────────────────────────
 
+/// Satu gerhana untuk layar Minimalis: yang TERLIHAT dari lokasi masjid
+/// tampil di kotak kanan lengkap dengan kontaknya, yang TIDAK terlihat
+/// cukup disebut di strip info.
+class GerhanaRingkas {
+  /// Mis. "Gerhana Bulan Total", "Gerhana Matahari Sebagian".
+  final String label;
+  final bool bulan;
+  final DateTime waktu; // puncak, waktu lokal
+  final bool terlihat;
+  final bool penumbral;
+  final List<GerhanaKontak> kontak;
+  final double? magnitude;
+
+  const GerhanaRingkas({
+    required this.label,
+    required this.bulan,
+    required this.waktu,
+    required this.terlihat,
+    this.penumbral = false,
+    this.kontak = const [],
+    this.magnitude,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'label': label,
+        'bulan': bulan,
+        'waktu': waktu.toIso8601String(),
+        'terlihat': terlihat,
+        'penumbral': penumbral,
+        'kontak': kontak.map((k) => k.toJson()).toList(),
+        'magnitude': magnitude,
+      };
+
+  static GerhanaRingkas? fromJson(Map<String, dynamic> j) {
+    final w = DateTime.tryParse(j['waktu'] as String? ?? '');
+    if (w == null) return null;
+    return GerhanaRingkas(
+      label: j['label'] as String? ?? 'Gerhana',
+      bulan: j['bulan'] as bool? ?? true,
+      waktu: w,
+      terlihat: j['terlihat'] as bool? ?? false,
+      penumbral: j['penumbral'] as bool? ?? false,
+      kontak: (j['kontak'] as List<dynamic>? ?? [])
+          .map((e) => GerhanaKontak.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      magnitude: (j['magnitude'] as num?)?.toDouble(),
+    );
+  }
+}
+
 class PanelStaticData {
   final DateTime? rashdulQiblat;
+
+  /// Matahari tepat di atas antipoda Ka'bah berikutnya.
+  final DateTime? antipodaKabah;
+
+  /// Gerhana bulan & matahari berikutnya (terlihat & tidak terlihat).
+  final List<GerhanaRingkas> daftarGerhana;
+
   final DateTime? awalRamadhan;
   final DateTime? idulFitri;
   final DateTime? idulAdha;
@@ -105,6 +162,8 @@ class PanelStaticData {
 
   const PanelStaticData({
     this.rashdulQiblat,
+    this.antipodaKabah,
+    this.daftarGerhana = const [],
     this.awalRamadhan,
     this.idulFitri,
     this.idulAdha,
@@ -130,6 +189,8 @@ class PanelStaticData {
 
   Map<String, dynamic> toJson() => {
         'rashdulQiblat': rashdulQiblat?.toIso8601String(),
+        'antipodaKabah': antipodaKabah?.toIso8601String(),
+        'daftarGerhana': daftarGerhana.map((g) => g.toJson()).toList(),
         'awalRamadhan': awalRamadhan?.toIso8601String(),
         'idulFitri': idulFitri?.toIso8601String(),
         'idulAdha': idulAdha?.toIso8601String(),
@@ -154,6 +215,11 @@ class PanelStaticData {
       };
 
   factory PanelStaticData.fromJson(Map<String, dynamic> j) => PanelStaticData(
+        antipodaKabah: DateTime.tryParse(j['antipodaKabah'] as String? ?? ''),
+        daftarGerhana: [
+          for (final e in (j['daftarGerhana'] as List<dynamic>? ?? []))
+            if (e is Map<String, dynamic>) GerhanaRingkas.fromJson(e),
+        ].whereType<GerhanaRingkas>().toList(),
         rashdulQiblat: j['rashdulQiblat'] != null
             ? DateTime.tryParse(j['rashdulQiblat'] as String)
             : null,
@@ -290,6 +356,29 @@ PanelStaticData hitungPanelIsolate(PanelIsolateInput input) {
     debugPrint('Rashdul scan error: $e');
   }
 
+  // ── Countdown: Antipoda Ka'bah ───────────────────────────────────
+  DateTime? antipodaTarget;
+  try {
+    final qs = QiblaService();
+    final daftar = qs.getAntipodaRange(
+        tahunAwal: input.year, tahunAkhir: input.year + 1, tmZn: input.tmZn);
+    final kandidat = <DateTime>[];
+    for (final item in daftar) {
+      for (final key in ['antipoda1', 'antipoda2']) {
+        try {
+          final jd = item[key]?.jd as double?;
+          if (jd == null || !jd.isFinite) continue;
+          final dt = jdToDateTime(jd, jdC, input.tmZn);
+          if (dt != null && dt.isAfter(DateTime.now())) kandidat.add(dt);
+        } catch (_) {}
+      }
+    }
+    kandidat.sort();
+    if (kandidat.isNotEmpty) antipodaTarget = kandidat.first;
+  } catch (e) {
+    debugPrint('Antipoda scan error: $e');
+  }
+
   // ── Countdown: Ramadhan, Idul Fitri, Idul Adha ───────────────────
   DateTime? awalRamadhan, idulFitri, idulAdha;
 
@@ -376,6 +465,10 @@ PanelStaticData hitungPanelIsolate(PanelIsolateInput input) {
   final thnScan2 = thnH + 2;
 
   // Simpan objek gerhana terpilih agar bisa ekstrak kontaknya
+  // Semua gerhana mendatang per jenis (untuk daftarGerhana).
+  final semuaBulan = <(DateTime, String, bool, dynamic)>[];
+  final semuaMatahari = <(DateTime, String, bool, dynamic)>[];
+
   dynamic bestLunarE;
   dynamic bestSolarE;
   DateTime? bestDt;
@@ -416,6 +509,17 @@ PanelStaticData hitungPanelIsolate(PanelIsolateInput input) {
     for (final e in lunarList) {
       final jdMx = safeField(() => e.mx);
       if (jdMx == null) continue;
+      {
+        final dtAll = jdToDateTime(jdMx, jdC, input.tmZn);
+        if (dtAll != null && dtAll.isAfter(DateTime.now())) {
+          String j = '';
+          try {
+            j = e.jenis as String? ?? '';
+          } catch (_) {}
+          semuaBulan.add(
+              (dtAll, buildGerhanaLabel('Gerhana Bulan', j), isTerlihat(e), e));
+        }
+      }
       if (!isTerlihat(e)) continue;
       final dt2 = jdToDateTime(jdMx, jdC, input.tmZn);
       if (dt2 != null && dt2.isAfter(DateTime.now())) {
@@ -445,6 +549,21 @@ PanelStaticData hitungPanelIsolate(PanelIsolateInput input) {
       double? jdMx = safeField(() => e.mxUT);
       jdMx ??= safeField(() => e.mxTD);
       if (jdMx == null) continue;
+      {
+        final dtAll = jdToDateTime(jdMx, jdC, input.tmZn);
+        if (dtAll != null && dtAll.isAfter(DateTime.now())) {
+          String j = '';
+          try {
+            j = e.jenis as String? ?? '';
+          } catch (_) {}
+          semuaMatahari.add((
+            dtAll,
+            buildGerhanaLabel('Gerhana Matahari', j),
+            isTerlihat(e),
+            e
+          ));
+        }
+      }
       if (!isTerlihat(e)) continue;
       final dt2 = jdToDateTime(jdMx, jdC, input.tmZn);
       if (dt2 != null && dt2.isAfter(DateTime.now())) {
@@ -481,6 +600,44 @@ PanelStaticData hitungPanelIsolate(PanelIsolateInput input) {
     debugPrint('Gerhana scan error: $e');
   }
 
+  // ── Ringkasan per jenis: gerhana berikutnya (terlihat atau tidak) dan,
+  // bila yang berikutnya tidak terlihat, gerhana terlihat sesudahnya.
+  final daftarGerhana = <GerhanaRingkas>[];
+  for (final (semua, bulan) in [(semuaBulan, true), (semuaMatahari, false)]) {
+    semua.sort((a, b) => a.$1.compareTo(b.$1));
+    final pilih = <(DateTime, String, bool, dynamic)>[];
+    if (semua.isNotEmpty) pilih.add(semua.first);
+    if (semua.isNotEmpty && !semua.first.$3) {
+      for (final g in semua.skip(1)) {
+        if (g.$3) {
+          pilih.add(g);
+          break;
+        }
+      }
+    }
+    for (final (dt, rawLabel, terlihat, e) in pilih) {
+      try {
+        daftarGerhana.add(GerhanaRingkas(
+          label: rawLabel.split('|').first.trim(),
+          bulan: bulan,
+          waktu: dt,
+          terlihat: terlihat,
+          penumbral: rawLabel.contains('|penumbral'),
+          kontak: terlihat
+              ? (bulan
+                  ? _ekstrakKontakLunar(e, jdC, input.tmZn)
+                  : _ekstrakKontakSolar(e, jdC, input.tmZn))
+              : const [],
+          magnitude: safeField(() => e.magnitude as double?) ??
+              safeField(() => e.umbralMagnitude as double?),
+        ));
+      } catch (err) {
+        debugPrint('Ringkas gerhana error: $err');
+      }
+    }
+  }
+  daftarGerhana.sort((a, b) => a.waktu.compareTo(b.waktu));
+
   // ── Kiblat & Bayangan ─────────────────────────────────────────────
   double? bayang1, bayang2, kiblatAz;
   try {
@@ -506,6 +663,8 @@ PanelStaticData hitungPanelIsolate(PanelIsolateInput input) {
 
   return PanelStaticData(
     rashdulQiblat: rashdulTarget,
+    antipodaKabah: antipodaTarget,
+    daftarGerhana: daftarGerhana,
     awalRamadhan: awalRamadhan,
     idulFitri: idulFitri,
     idulAdha: idulAdha,

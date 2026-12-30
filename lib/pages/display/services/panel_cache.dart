@@ -6,8 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../panels/rotating_panel.dart' show PanelStaticData;
 
 class PanelCache {
-  static const _kDataKey = 'panel_static_data_v7'; // ← bump version
-  static const _kMetaKey = 'panel_static_meta_v7'; // ← bump version
+  static const _kDataKey = 'panel_static_data_v8'; // ← bump version
+  static const _kMetaKey = 'panel_static_meta_v8'; // ← bump version
 
   static Future<void> save({
     required PanelStaticData data,

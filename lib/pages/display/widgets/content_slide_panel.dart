@@ -15,6 +15,31 @@ import 'ornaments.dart';
 import '../services/persis_berita_service.dart';
 import '../services/persis_news_capture_service.dart';
 
+/// Slide yang tampil saat ini sesuai pengaturan. Daftar kosong berarti
+/// panel konten tidak perlu ditampilkan sama sekali.
+List<ContentSlideItem> slideAktif(DisplayConfig c, DateTime now) {
+  if (!c.contentSlideAktif) return const [];
+  final items = c.contentSlideItems
+      .where((e) => e.aktif && e.type != ContentSlideType.berita)
+      .toList();
+  if (c.contentSlideBeritaAktif) {
+    items.add(const ContentSlideItem(
+      id: '__berita_otomatis__',
+      type: ContentSlideType.berita,
+    ));
+  }
+  // Slide petugas: ada jadwal Jumat terdekat atau imam rawatib terisi.
+  if (c.petugasAktif &&
+      (jumatTerdekat(c.jadwalJumat, now) != null ||
+          c.imamRawatib.values.any((v) => v.trim().isNotEmpty))) {
+    items.add(const ContentSlideItem(
+      id: '__petugas_otomatis__',
+      type: ContentSlideType.petugas,
+    ));
+  }
+  return items;
+}
+
 class ContentSlidePanel extends StatefulWidget {
   final DisplayConfig config;
   final Color foregroundColor;
@@ -30,12 +55,17 @@ class ContentSlidePanel extends StatefulWidget {
   // _buildLandscapeSidebarJam).
   final VoidCallback? onCycleComplete;
 
+  /// Layar Minimalis: slide tanpa bingkai emas & tanpa bayangan teks,
+  /// karena sudah berada di dalam kartu putih (lihat KotakKanan).
+  final bool minimalis;
+
   const ContentSlidePanel({
     super.key,
     required this.config,
     this.foregroundColor = Colors.white,
     this.accentColor = const Color(0xFFC49A2A),
     this.onCycleComplete,
+    this.minimalis = false,
   });
 
   @override
@@ -88,34 +118,8 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
     super.dispose();
   }
 
-  List<ContentSlideItem> _buildActiveSlides() {
-    if (!widget.config.contentSlideAktif) return const [];
-    final items = widget.config.contentSlideItems
-        .where((e) => e.aktif && e.type != ContentSlideType.berita)
-        .toList();
-    if (widget.config.contentSlideBeritaAktif) {
-      items.add(const ContentSlideItem(
-        id: '__berita_otomatis__',
-        type: ContentSlideType.berita,
-      ));
-    }
-    if (_adaPetugas(DateTime.now())) {
-      items.add(const ContentSlideItem(
-        id: '__petugas_otomatis__',
-        type: ContentSlideType.petugas,
-      ));
-    }
-    return items;
-  }
-
-  /// Slide petugas tampil bila ada jadwal Jumat terdekat atau imam
-  /// rawatib yang sudah diisi.
-  bool _adaPetugas(DateTime now) {
-    final c = widget.config;
-    if (!c.petugasAktif) return false;
-    return jumatTerdekat(c.jadwalJumat, now) != null ||
-        c.imamRawatib.values.any((v) => v.trim().isNotEmpty);
-  }
+  List<ContentSlideItem> _buildActiveSlides() =>
+      slideAktif(widget.config, DateTime.now());
 
   int _durationForSlide(ContentSlideItem slide) {
     if (slide.type == ContentSlideType.video) {
@@ -249,7 +253,7 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
   // ── Slide: Teks / Kata Mutiara ────────────────────────────────
 
   Widget _buildTeksSlide(ContentSlideItem item) {
-    final shadow = _readableTextShadow();
+    final shadow = _bayangTeks();
     final teks = item.teks ?? '';
     final sumber = (item.sumber ?? '').trim();
     // Teks beraksara Arab (ayat/hadis) ditampilkan RTL & lebih besar.
@@ -302,9 +306,7 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
       return Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
-          child: IlluminatedFrame(
-            color: Iluminasi.gold,
-            radius: 4,
+          child: _bingkai(
             fill: widget.config.theme.isLight
                 ? Iluminasi.kartuZamrud
                 : Colors.black.withValues(alpha: 0.5),
@@ -405,7 +407,7 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
   // pola yang sama seperti slide Video.
 
   Widget _buildGambarSlide(ContentSlideItem item) {
-    final shadow = _readableTextShadow();
+    final shadow = _bayangTeks();
     final path = item.imagePath?.trim();
 
     if (path == null || path.isEmpty) {
@@ -565,9 +567,7 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
     if (kolom.isEmpty) return const SizedBox.shrink();
 
     return Center(
-      child: IlluminatedFrame(
-        color: Iluminasi.gold,
-        radius: 4,
+      child: _bingkai(
         fill: c.theme.isLight
             ? Iluminasi.kartuZamrud
             : Colors.black.withValues(alpha: 0.5),
@@ -595,6 +595,25 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
     );
   }
 
+  List<Shadow> _bayangTeks() =>
+      widget.minimalis ? const [] : _readableTextShadow();
+
+  /// Bingkai emas iluminasi; di layar Minimalis cukup padding saja.
+  Widget _bingkai({
+    required Color fill,
+    required EdgeInsetsGeometry padding,
+    required Widget child,
+  }) {
+    if (widget.minimalis) return Padding(padding: padding, child: child);
+    return IlluminatedFrame(
+      color: Iluminasi.gold,
+      radius: 4,
+      fill: fill,
+      padding: padding,
+      child: child,
+    );
+  }
+
   // ── Slide: Berita dari API persis.or.id ───────────────────────
   Widget _buildBeritaApiSlide(BeritaPersis b) {
     final ink = widget.foregroundColor == Colors.white
@@ -618,7 +637,7 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
     ];
     final tanggal = t == null ? '' : '${t.day} ${bulan[t.month - 1]} ${t.year}';
 
-    Widget foto() {
+    Widget foto({bool penuh = false}) {
       final path = b.gambarPath;
       final cadangan = Container(
         color: Iluminasi.hijau,
@@ -626,6 +645,18 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
         child: Image.asset('assets/images/el_zaman_logo.png',
             width: 72, errorBuilder: (_, __, ___) => const SizedBox()),
       );
+      final gambar = path == null
+          ? cadangan
+          : Image.file(File(path),
+              fit: BoxFit.cover,
+              cacheWidth: 960,
+              errorBuilder: (_, __, ___) => cadangan);
+      if (penuh) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: SizedBox.expand(child: gambar),
+        );
+      }
       return ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: AspectRatio(
@@ -640,7 +671,7 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
       );
     }
 
-    Widget teks(double s) => Column(
+    Widget teks(double s, {bool ringkas = false}) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -673,7 +704,7 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
             ]),
             SizedBox(height: 10 * s),
             Text(b.judul,
-                maxLines: 3,
+                maxLines: ringkas ? 2 : 3,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: Iluminasi.serif,
@@ -682,7 +713,7 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
                   color: ink,
                   height: 1.25,
                 )),
-            if (b.ringkasan.isNotEmpty) ...[
+            if (!ringkas && b.ringkasan.isNotEmpty) ...[
               SizedBox(height: 8 * s),
               Text(b.ringkasan,
                   maxLines: 2,
@@ -735,9 +766,7 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
           ),
         ]);
 
-    return IlluminatedFrame(
-      color: Iluminasi.gold,
-      radius: 4,
+    return _bingkai(
       fill: widget.config.theme.isLight
           ? Iluminasi.kartuZamrud
           : Colors.black.withValues(alpha: 0.55),
@@ -745,14 +774,30 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
       child: LayoutBuilder(builder: (context, c) {
         // Skala isi mengikuti tinggi panel (portrait/HP lebih kecil).
         final s = (c.maxHeight / 300).clamp(0.6, 1.25);
-        final lebar = c.maxWidth > c.maxHeight * 1.3;
+        // Kotak sempit (layar Minimalis) → foto di atas, teks di bawah.
+        final lebar = c.maxWidth > c.maxHeight * 1.3 && c.maxWidth > 520;
         if (!lebar) {
           return Column(children: [
-            Expanded(child: Center(child: foto())),
+            Expanded(child: foto(penuh: true)),
             SizedBox(height: 10 * s),
-            teks(s),
-            SizedBox(height: 8 * s),
-            Align(alignment: Alignment.centerRight, child: qr(s)),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(child: teks(s, ringkas: true)),
+              SizedBox(width: 10 * s),
+              Container(
+                padding: EdgeInsets.all(3 * s),
+                color: Colors.white,
+                child: QrImageView(
+                  data: b.url,
+                  size: 64 * s,
+                  padding: EdgeInsets.zero,
+                  eyeStyle: const QrEyeStyle(
+                      eyeShape: QrEyeShape.square, color: Iluminasi.hijau),
+                  dataModuleStyle: const QrDataModuleStyle(
+                      dataModuleShape: QrDataModuleShape.square,
+                      color: Iluminasi.hijau),
+                ),
+              ),
+            ]),
           ]);
         }
         return Row(
@@ -782,7 +827,7 @@ class _ContentSlidePanelState extends State<ContentSlidePanel> {
   }
 
   Widget _buildBeritaSlide() {
-    final shadow = _readableTextShadow();
+    final shadow = _bayangTeks();
 
     if (_newsLoading && _newsResult == null) {
       return Center(

@@ -232,14 +232,14 @@ class _DisplayTampilanPageState extends State<DisplayTampilanPage>
           if (!DeviceProfile.isTv)
             infoBox(
               'Template Sidebar & Jam Analog hanya berlaku untuk orientasi '
-              'Landscape. Di Portrait, tampilan akan tetap memakai Klasik.',
+              'Landscape. Di Portrait, tampilan akan tetap memakai Minimalis.',
               Colors.blue,
             ),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(
                 child: optCard(
-              'Klasik',
+              'Minimalis',
               Icons.view_agenda_outlined,
               _cfg.layoutTemplate == DisplayLayoutTemplate.klasik,
               () => setState(() => _cfg =
@@ -322,7 +322,15 @@ class _DisplayTampilanPageState extends State<DisplayTampilanPage>
           const SizedBox(height: 20),
           sectionTitle('Tema Warna', Icons.palette_outlined),
           const SizedBox(height: 8),
-          ...DisplayThemeMode.values.map((t) => _themeCard(t)),
+          if (_cfg.layoutTemplate == DisplayLayoutTemplate.klasik)
+            infoBox(
+              'Layar Minimalis selalu memakai kartu putih agar bersih dan '
+              'terbaca dari jauh. Tema warna berlaku untuk template '
+              'Sidebar & Jam Analog.',
+              Colors.blue,
+            )
+          else
+            ...DisplayThemeMode.values.map((t) => _themeCard(t)),
         ],
       ),
     );

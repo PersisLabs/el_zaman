@@ -1,34 +1,44 @@
 // ═══════════════════════════════════════════════════════════════════
 // FILE: lib/pages/display/templates/klasik_template.dart
 //
-// Template Klasik (landscape) — versi LAMA, sebelum ada template
-// Sidebar & Jam: HeaderZone, InfoPanel di kiri (32% lebar layar) +
-// ContentSlidePanel di kanan, SalatBarZone besar di bawah (waktu salat
-// berikutnya ditandai blok emas lengkap dengan hitung mundurnya).
+// Layar utama "Minimalis" (issue #66/#68), menggantikan tata letak
+// Klasik lama:
+//   ┌──────────── header putih: jam · masjid · tanggal ────────────┐
+//   │                                                  ┌─────────┐ │
+//   │              foto masjid (lapang)                │ kotak   │ │
+//   │                                                  │ kanan   │ │
+//   │        ┌──────── strip info bergiliran ────────┐ └─────────┘ │
+//   └────────────── bar jadwal salat putih ────────────────────────┘
+//    teks berjalan
+// Dipakai untuk landscape maupun portrait (kotak kanan pindah ke tengah).
 // ═══════════════════════════════════════════════════════════════════
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../providers/location_provider.dart';
+import '../../../providers/settings_provider.dart';
 import '../models/display_config.dart';
-import '../zones/header_zone.dart';
-import '../zones/salat_bar_zone.dart';
+import '../models/strip_info.dart';
+import '../panels/kotak_kanan.dart';
+import '../services/falak_sumber.dart';
+import '../zones/header_minimalis.dart';
 import '../zones/running_text_zone.dart';
-import '../panels/info_panel.dart';
-import '../widgets/content_slide_panel.dart';
+import '../zones/salat_bar_minimalis.dart';
+import '../zones/strip_info_zone.dart';
 
-class KlasikTemplate extends StatelessWidget {
+class KlasikTemplate extends StatefulWidget {
   final DateTime now;
   final DisplayConfig config;
   final List<Map<String, dynamic>> waktuSalat;
   final String tanggalHijriah;
   final LocationProvider loc;
 
-  /// Dipakai sebagai ValueKey untuk InfoPanel/ContentSlidePanel —
-  /// dinaikkan oleh DisplayPage tiap kali pengaturan disimpan, supaya
-  /// kedua widget itu di-rebuild total (state internalnya di-reset)
-  /// alih-alih menyambung state lama dengan config baru.
+  /// Dinaikkan DisplayPage tiap kali pengaturan disimpan, supaya panel
+  /// konten di-reset total.
   final int infoPanelKey;
+
+  final bool portrait;
 
   const KlasikTemplate({
     super.key,
@@ -38,62 +48,116 @@ class KlasikTemplate extends StatelessWidget {
     required this.tanggalHijriah,
     required this.loc,
     required this.infoPanelKey,
+    this.portrait = false,
   });
 
   @override
+  State<KlasikTemplate> createState() => _KlasikTemplateState();
+}
+
+class _KlasikTemplateState extends State<KlasikTemplate> {
+  final _falak = FalakSumber();
+
+  @override
+  void initState() {
+    super.initState();
+    _falak.addListener(_ubah);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _perbarui());
+  }
+
+  @override
+  void didUpdateWidget(KlasikTemplate old) {
+    super.didUpdateWidget(old);
+    _perbarui();
+  }
+
+  void _perbarui() {
+    if (!mounted) return;
+    _falak.perbarui(widget.now, widget.loc, context.read<SettingsProvider>());
+  }
+
+  void _ubah() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _falak.removeListener(_ubah);
+    _falak.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final th = config.theme;
+    final cfg = widget.config;
+    final now = widget.now;
+    final sets = context.watch<SettingsProvider>();
+    final tz =
+        sets.useDST ? widget.loc.timezoneOffset + 1 : widget.loc.timezoneOffset;
+
+    final strip = susunStripInfo(
+      config: cfg,
+      now: now,
+      tz: tz,
+      waktuSalat: widget.waktuSalat,
+      harian: _falak.harian,
+      posisi: _falak.posisi,
+    );
+    final adaKotak = kotakKananAdaIsi(cfg, _falak.harian, now);
 
     return LayoutBuilder(builder: (context, c) {
-      // Jadwal salat ±26% tinggi layar supaya terbaca dari belakang
-      // masjid (di TV 1080p tinggi layar ±540 dp).
-      final tinggiJadwal = (c.maxHeight * 0.26)
-          .clamp(SalatBarZone.heightFor(compact: false), 230.0);
+      final H = c.maxHeight, W = c.maxWidth;
+      final p = widget.portrait;
+      final tinggiHeader = (H * (p ? 0.14 : 0.165)).clamp(64.0, 220.0);
+      final tinggiBar = (H * (p ? 0.11 : 0.19)).clamp(78.0, 230.0);
+      final tinggiStrip = (H * (p ? 0.07 : 0.062)).clamp(26.0, 110.0);
+      final jarak = (H * 0.018).clamp(6.0, 20.0);
+
+      final kotak = KotakKanan(
+        config: cfg,
+        harian: _falak.harian,
+        now: now,
+        tz: tz,
+        panelKey: widget.infoPanelKey,
+      );
 
       return Column(children: [
-        HeaderZone(
+        HeaderMinimalis(
           now: now,
-          config: config,
-          tanggalHijriah: tanggalHijriah,
-          locationName: loc.locationName,
-          latitude: loc.latitude,
-          longitude: loc.longitude,
-          elevation: loc.elevation,
+          config: cfg,
+          tanggalHijriah: widget.tanggalHijriah,
+          lokasi: widget.loc.locationName,
+          waktuSalat: widget.waktuSalat,
+          tinggi: tinggiHeader,
+          ringkas: p,
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: c.maxWidth * 0.32,
-                  child: InfoPanel(
-                    key: ValueKey(infoPanelKey),
-                    now: now,
-                    config: config,
-                    waktuSalat: waktuSalat,
-                  ),
-                ),
-                Expanded(
-                  child: ContentSlidePanel(
-                    key: ValueKey('content_$infoPanelKey'),
-                    config: config,
-                    foregroundColor: Colors.white,
-                    accentColor: th.activeColor,
-                  ),
-                ),
-              ],
-            ),
+            padding:
+                EdgeInsets.fromLTRB(jarak * 1.4, jarak, jarak * 1.4, jarak),
+            child: !adaKotak
+                ? const SizedBox.expand()
+                : p
+                    ? kotak
+                    : Align(
+                        alignment: Alignment.centerRight,
+                        child: SizedBox(width: W * 0.3, child: kotak),
+                      ),
           ),
         ),
-        SalatBarZone(
-          waktuSalat: waktuSalat,
+        if (strip.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(bottom: jarak * 0.6),
+            child: StripInfoZone(
+                items: strip, now: now, tinggi: tinggiStrip, duaBaris: p),
+          ),
+        SalatBarMinimalis(
+          waktuSalat: widget.waktuSalat,
           now: now,
-          config: config,
-          height: tinggiJadwal,
+          config: cfg,
+          tinggi: tinggiBar,
         ),
-        if (config.runningTextAktif) RunningTextZone(config: config),
+        if (cfg.runningTextAktif) RunningTextZone(config: cfg, minimalis: true),
       ]);
     });
   }
