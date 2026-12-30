@@ -192,6 +192,14 @@ adb shell appops set com.dhr.elzaman.el_zaman SYSTEM_ALERT_WINDOW allow
 Buka aplikasi, atur pengaturan, lalu tekan **Simpan pengaturan**. Setelah itu setiap kali TV
 menyala aplikasi langsung menampilkan layar jadwal.
 
+> **Perangkat yang disarankan: STB Android generik** (AOSP, tanpa sertifikasi Google TV).
+> Mode kiosk di atas ditujukan untuk perangkat seperti ini. Di **Android TV / Google TV
+> bersertifikasi Google** (diuji di Android TV 14), launcher bawaan tidak bisa diganti sebagai
+> HOME, walaupun sudah dinonaktifkan. Izin *tampil di atas aplikasi lain* juga dicabut setiap
+> kali perangkat menyala ulang. Di perangkat seperti itu, buka el-Zaman manual setelah TV menyala.
+> Cek setelah perintah `set-home-activity`: tekan tombol **Home** di remote. Bila yang muncul
+> el-Zaman, mode kiosk berfungsi.
+
 Untuk keluar dari mode kiosk (mis. memakai TV untuk keperluan lain):
 
 ```bash
