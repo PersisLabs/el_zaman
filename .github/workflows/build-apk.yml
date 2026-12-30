@@ -55,6 +55,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Run tests
+        run: flutter test
+
       # Runner ubuntu-latest punya RAM 16 GB. Heap 8 GB di android/gradle.properties
       # (juga diwarisi Kotlin daemon) bisa membuat runner kehabisan memori.
       # ~/.gradle/gradle.properties lebih diutamakan, jadi setelan lokal tidak berubah.
