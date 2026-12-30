@@ -244,18 +244,7 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
       body: CustomScrollView(
         slivers: [
           SliverToBoxAdapter(
-            child: Stack(
-              children: [
-                _buildHeroHeader(),
-                // Tombol back overlay — hanya muncul saat dibuka dari gear
-                if (!widget.isInitialSetup)
-                  Positioned(
-                    top: MediaQuery.of(context).padding.top + 4,
-                    left: 8,
-                    child: _buildBackButton(),
-                  ),
-              ],
-            ),
+            child: _buildHeroHeader(),
           ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
@@ -361,40 +350,50 @@ class _DisplaySettingsGridPageState extends State<DisplaySettingsGridPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 4),
-                    // Toggle tanggal Masehi / Hijriah
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 600),
-                      layoutBuilder: (currentChild, previousChildren) => Stack(
-                        alignment: Alignment.centerLeft,
-                        children: [
-                          ...previousChildren,
-                          if (currentChild != null) currentChild,
-                        ],
-                      ),
-                      transitionBuilder: (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0, 0.3),
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
+                    // Tombol back (hanya saat dibuka dari gear) sebaris dengan
+                    // tanggal, bukan overlay, supaya tidak menumpuk teksnya.
+                    Row(children: [
+                      if (!widget.isInitialSetup) ...[
+                        _buildBackButton(),
+                        const SizedBox(width: 10),
+                      ],
+                      // Toggle tanggal Masehi / Hijriah
+                      Expanded(
+                          child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 600),
+                        layoutBuilder: (currentChild, previousChildren) =>
+                            Stack(
+                          alignment: Alignment.centerLeft,
+                          children: [
+                            ...previousChildren,
+                            if (currentChild != null) currentChild,
+                          ],
                         ),
-                      ),
-                      child: Text(
-                        _showMasehi
-                            ? _tanggalMasehi
-                            : (_tanggalHijriah.isEmpty
-                                ? _tanggalMasehi
-                                : _tanggalHijriah),
-                        key: ValueKey(_showMasehi),
-                        style: TextStyle(
-                          fontFamily: 'Poppins',
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.8),
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.3),
+                              end: Offset.zero,
+                            ).animate(animation),
+                            child: child,
+                          ),
                         ),
-                      ),
-                    ),
+                        child: Text(
+                          _showMasehi
+                              ? _tanggalMasehi
+                              : (_tanggalHijriah.isEmpty
+                                  ? _tanggalMasehi
+                                  : _tanggalHijriah),
+                          key: ValueKey(_showMasehi),
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 12,
+                            color: Colors.white.withValues(alpha: 0.8),
+                          ),
+                        ),
+                      )),
+                    ]),
                     const SizedBox(height: 22),
                     // Logo + nama + tagline + lokasi
                     Center(
