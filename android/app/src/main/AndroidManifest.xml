@@ -61,15 +61,6 @@
         android:requestLegacyExternalStorage="true"
         android:hardwareAccelerated="true">
 
-        <!-- ═══════════════════════════════════════════════════════ -->
-        <!--                    GOOGLE MAPS API KEY                  -->
-        <!--   WAJIB - google_maps_flutter dipakai di                -->
-        <!--   display_settings_pages.dart (pilih lokasi masjid)      -->
-        <!-- ═══════════════════════════════════════════════════════ -->
-        <meta-data
-            android:name="com.google.android.geo.API_KEY"
-            android:value="${GOOGLE_MAPS_API_KEY}"/>
-
         <activity
             android:name=".MainActivity"
             android:exported="true"

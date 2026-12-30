@@ -15,7 +15,6 @@
 
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
@@ -1669,7 +1668,7 @@ class _DisplayRunningTextPageState extends State<DisplayRunningTextPage>
 // ══════════════════════════════════════════════════════════════════
 // 4. LOKASI
 //    Group 1: Sumber & Detail Lokasi (GPS/daftar kota + data teks)
-//    Group 2: Peta Lokasi (peta interaktif + cara pakainya)
+//    Group 2: Cari Lokasi (pencarian nama tempat)
 // ══════════════════════════════════════════════════════════════════
 
 class DisplayLokasiPage extends StatefulWidget {
@@ -1685,7 +1684,6 @@ class _DisplayLokasiPageState extends State<DisplayLokasiPage>
   late DisplayConfig _cfg;
   final _mf = MathFunction();
   final _searchController = TextEditingController();
-  GoogleMapController? _mapController;
   String _searchQuery = '';
 
   @override
@@ -1697,7 +1695,6 @@ class _DisplayLokasiPageState extends State<DisplayLokasiPage>
   @override
   void dispose() {
     _searchController.dispose();
-    _mapController?.dispose();
     super.dispose();
   }
 
@@ -1825,18 +1822,16 @@ class _DisplayLokasiPageState extends State<DisplayLokasiPage>
 
               _groupDivider(),
 
-              // ── GROUP 2: PETA LOKASI ───────────────────────────
+              // ── GROUP 2: CARI LOKASI ───────────────────────────
               _groupHeader(
-                'Peta Lokasi',
-                subtitle: 'Seret penanda merah atau ketuk peta untuk mengubah '
-                    'lokasi secara manual.',
+                'Cari Lokasi',
+                subtitle: 'Ketik nama masjid, jalan, atau kota.',
                 accentColor: green,
               ),
-              _buildMapSection(loc),
+              LocationSearchBox(onSearchComplete: () {}),
               const SizedBox(height: 16),
               infoBox(
-                'Perubahan lokasi lewat peta akan langsung memperbarui '
-                'waktu salat.',
+                'Lokasi hasil pencarian langsung memperbarui waktu salat.',
                 Colors.blue,
               ),
               const SizedBox(height: 8),
@@ -1844,180 +1839,6 @@ class _DisplayLokasiPageState extends State<DisplayLokasiPage>
           );
         },
       ),
-    );
-  }
-
-  Widget _buildMapSection(LocationProvider location) {
-    // TV: peta Google Maps tidak bisa dioperasikan dengan remote (fokus D-pad
-    // terjebak di dalam peta). Cukup kotak pencarian lokasi.
-    if (DeviceProfile.isTv) {
-      return LocationSearchBox(onSearchComplete: () {});
-    }
-    if (!location.ready) {
-      return Container(
-        height: 200,
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.green.shade200, width: 2),
-          borderRadius: BorderRadius.circular(12),
-          color: Colors.grey[200],
-        ),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircularProgressIndicator(color: green),
-              const SizedBox(height: 8),
-              Text('Menunggu lokasi...',
-                  style: TextStyle(
-                      fontFamily: 'Poppins', fontSize: 11, color: Colors.grey)),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        LocationSearchBox(
-          onSearchComplete: () {
-            _mapController?.animateCamera(
-              CameraUpdate.newLatLngZoom(
-                LatLng(location.latitude, location.longitude),
-                15,
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 8),
-        Container(
-          height: 220,
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.green.shade300, width: 2),
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08), blurRadius: 8),
-            ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            children: [
-              GoogleMap(
-                onMapCreated: (c) => _mapController = c,
-                initialCameraPosition: CameraPosition(
-                  target: LatLng(location.latitude, location.longitude),
-                  zoom: 14,
-                ),
-                zoomGesturesEnabled: true,
-                zoomControlsEnabled: true,
-                scrollGesturesEnabled: true,
-                rotateGesturesEnabled: true,
-                tiltGesturesEnabled: true,
-                compassEnabled: true,
-                mapToolbarEnabled: false,
-                myLocationEnabled: false,
-                myLocationButtonEnabled: false,
-                markers: {
-                  Marker(
-                    markerId: const MarkerId('loc'),
-                    position: LatLng(location.latitude, location.longitude),
-                    infoWindow: InfoWindow(
-                      title: location.locationName,
-                      snippet: '${location.elevation.toStringAsFixed(0)} mdpl',
-                    ),
-                    icon: BitmapDescriptor.defaultMarkerWithHue(
-                        BitmapDescriptor.hueRed),
-                    draggable: true,
-                    onDragEnd: (pos) async {
-                      await context
-                          .read<LocationProvider>()
-                          .setManualLocation(pos.latitude, pos.longitude);
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text(
-                              '📍 Lokasi diperbarui: ${location.locationName}',
-                              style: const TextStyle(
-                                  fontFamily: 'Poppins',
-                                  fontSize: 12,
-                                  color: Colors.white)),
-                          backgroundColor: green,
-                          duration: const Duration(seconds: 2),
-                        ));
-                      }
-                    },
-                  ),
-                },
-                onTap: (pos) async {
-                  await context
-                      .read<LocationProvider>()
-                      .setManualLocation(pos.latitude, pos.longitude);
-                  _mapController
-                      ?.animateCamera(CameraUpdate.newLatLngZoom(pos, 16));
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(
-                          '📍 Lokasi diubah: ${location.locationName}',
-                          style: const TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 12,
-                              color: Colors.white)),
-                      backgroundColor: green,
-                      duration: const Duration(seconds: 2),
-                    ));
-                  }
-                },
-              ),
-              Positioned(
-                top: 6,
-                left: 6,
-                right: 6,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.95),
-                    borderRadius: BorderRadius.circular(6),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.15),
-                          blurRadius: 4),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.location_on,
-                          color: Colors.red, size: 14),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          location.locationName,
-                          style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-              color: green, borderRadius: BorderRadius.circular(6)),
-          child: const Text(
-            'Ketuk peta atau seret penanda merah untuk mengubah lokasi',
-            style: TextStyle(fontSize: 10, color: Colors.white),
-            textAlign: TextAlign.center,
-          ),
-        ),
-      ],
     );
   }
 

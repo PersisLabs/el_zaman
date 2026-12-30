@@ -1,14 +1,6 @@
 import java.io.File
 import java.util.Properties
 
-// Baca API key dari file .env di root project
-val envProps: Map<String, String> = File(rootDir.parentFile, ".env").takeIf { it.exists() }
-    ?.readLines()
-    ?.map { it.trim() }
-    ?.filter { it.isNotEmpty() && !it.startsWith("#") && it.contains("=") }
-    ?.associate { it.substringBefore("=").trim() to it.substringAfter("=").trim() }
-    ?: emptyMap()
-
 // Signing release dari android/key.properties (gitignored). Lokal: salinan
 // dari ~/.android-keystores/el_zaman/. CI: dibuat dari GitHub secrets.
 // Tanpa file ini build release jatuh ke kunci debug (hanya untuk uji coba).
@@ -45,7 +37,6 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = envProps["GOOGLE_MAPS_API_KEY"] ?: ""
     }
 
     signingConfigs {

@@ -101,11 +101,7 @@ Lalu isi nilainya:
 |---|---|
 | `TIMEZONE_API_KEY` | [TimezoneDB](https://timezonedb.com), untuk menentukan zona waktu dari koordinat |
 | `GOOGLE_PLACES_API_KEY` | Google Places API, untuk pencarian lokasi |
-| `GOOGLE_MAPS_API_KEY` | Google Maps SDK for Android, untuk peta pemilihan lokasi masjid |
 | `PERSIS_API_TOKEN` | Token API CMS persis.or.id (`POST /api/login`) untuk slide berita. Pakai akun khusus yang hanya bisa membaca. Bila kosong, slide berita memakai tangkapan layar beranda persis.or.id |
-
-`GOOGLE_MAPS_API_KEY` dibaca oleh `android/app/build.gradle.kts` dan dimasukkan ke
-`AndroidManifest.xml` saat build.
 
 > [!IMPORTANT]
 > File `.env` ikut dikemas ke dalam APK, jadi key-nya tetap bisa dibaca dari aplikasi.
@@ -153,7 +149,7 @@ halaman pengaturan, pindah dengan tombol arah dan pilih dengan OK.
 
 **Lokasi:** TV tidak punya GPS, jadi di TV GPS tidak dijalankan dan sumber lokasi bawaannya
 **daftar kota**. Atur di **Lokasi**: pilih kota, cari nama lokasi, atau isi koordinat masjid
-secara manual. Peta Google Maps disembunyikan di TV karena tidak bisa dioperasikan dengan remote.
+secara manual.
 
 **Margin layar:** TV lama memotong tepi gambar (overscan). Di **Tampilan → Margin Layar TV**
 pilih *Tanpa*, *Kecil (2,5%)* (bawaan), atau *Standar (5%)* sampai jam dan tepi jadwal
@@ -207,7 +203,7 @@ adb shell cmd package set-home-activity <paket-launcher-bawaan>/<activity>
 
 - **Build APK** (`.github/workflows/build-apk.yml`) berjalan setiap ada push ke `main`, pull
   request, atau dijalankan manual. Workflow ini membuat `.env` dari repository secrets
-  (`TIMEZONE_API_KEY`, `GOOGLE_PLACES_API_KEY`, `GOOGLE_MAPS_API_KEY`, `PERSIS_API_TOKEN`), menyiapkan keystore
+  (`TIMEZONE_API_KEY`, `GOOGLE_PLACES_API_KEY`, `PERSIS_API_TOKEN`), menyiapkan keystore
   release dari secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`), membangun APK release, lalu
   meng-upload-nya sebagai artifact selama 14 hari. PR Dependabot tidak mendapat secrets
