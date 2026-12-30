@@ -1842,6 +1842,8 @@ class _DisplayLokasiPageState extends State<DisplayLokasiPage>
     );
   }
 
+  static const _maksKotaTv = 40;
+
   Widget _buildKotaPicker(LocationProvider loc) {
     final query = _searchQuery.toLowerCase();
     final filtered = query.isEmpty
@@ -1851,6 +1853,77 @@ class _DisplayLokasiPageState extends State<DisplayLokasiPage>
                 k.nama.toLowerCase().contains(query) ||
                 k.provinsi.toLowerCase().contains(query))
             .toList();
+
+    Widget baris(KotaData kota) {
+      final terpilih = loc.selectedKotaNama == kota.nama;
+      return InkWell(
+        onTap: () => context
+            .read<LocationProvider>()
+            .setKotaDariList(kota),
+        child: Container(
+          decoration: BoxDecoration(
+            color: terpilih
+                ? const Color(0xFFE8F5E9)
+                : Colors.transparent,
+            border: const Border(
+                bottom: BorderSide(color: Color(0xFFEEEEEE))),
+          ),
+          padding: const EdgeInsets.symmetric(
+              horizontal: 12, vertical: 8),
+          child: Row(children: [
+            Container(
+              width: 14,
+              height: 14,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                    color: terpilih
+                        ? green
+                        : const Color(0xFFAAAAAA),
+                    width: 2),
+                color: terpilih ? green : Colors.transparent,
+              ),
+              child: terpilih
+                  ? const Center(
+                      child: CircleAvatar(
+                          radius: 2.5,
+                          backgroundColor: Colors.white))
+                  : null,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(kota.displayName,
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12,
+                    fontWeight: terpilih
+                        ? FontWeight.w600
+                        : FontWeight.normal,
+                    color: terpilih
+                        ? Colors.black87
+                        : const Color(0xFF555555),
+                  )),
+            ),
+            Text(
+              '${kota.elevation.toStringAsFixed(0)} mdpl',
+              style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 10,
+                  color: Color(0xFFAAAAAA)),
+            ),
+          ]),
+        ),
+      );
+    }
+
+    const kosong = Center(
+      child: Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('Kota tidak ditemukan',
+            style: TextStyle(
+                fontFamily: 'Poppins', fontSize: 12, color: Color(0xFFAAAAAA))),
+      ),
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -1920,83 +1993,37 @@ class _DisplayLokasiPageState extends State<DisplayLokasiPage>
               ),
             ),
             const Divider(height: 1, color: Color(0xFFE0E0E0)),
-            SizedBox(
-              height: 180,
-              child: filtered.isEmpty
-                  ? const Center(
-                      child: Text('Kota tidak ditemukan',
-                          style: TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 12,
-                              color: Color(0xFFAAAAAA))))
-                  : ListView.builder(
-                      padding: EdgeInsets.zero,
-                      physics: const ClampingScrollPhysics(),
-                      itemCount: filtered.length,
-                      itemBuilder: (_, i) {
-                        final kota = filtered[i];
-                        final terpilih = loc.selectedKotaNama == kota.nama;
-                        return InkWell(
-                          onTap: () => context
-                              .read<LocationProvider>()
-                              .setKotaDariList(kota),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: terpilih
-                                  ? const Color(0xFFE8F5E9)
-                                  : Colors.transparent,
-                              border: const Border(
-                                  bottom: BorderSide(color: Color(0xFFEEEEEE))),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                            child: Row(children: [
-                              Container(
-                                width: 14,
-                                height: 14,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                      color: terpilih
-                                          ? green
-                                          : const Color(0xFFAAAAAA),
-                                      width: 2),
-                                  color: terpilih ? green : Colors.transparent,
-                                ),
-                                child: terpilih
-                                    ? const Center(
-                                        child: CircleAvatar(
-                                            radius: 2.5,
-                                            backgroundColor: Colors.white))
-                                    : null,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(kota.displayName,
-                                    style: TextStyle(
-                                      fontFamily: 'Poppins',
-                                      fontSize: 12,
-                                      fontWeight: terpilih
-                                          ? FontWeight.w600
-                                          : FontWeight.normal,
-                                      color: terpilih
-                                          ? Colors.black87
-                                          : const Color(0xFF555555),
-                                    )),
-                              ),
-                              Text(
-                                '${kota.elevation.toStringAsFixed(0)} mdpl',
-                                style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 10,
-                                    color: Color(0xFFAAAAAA)),
-                              ),
-                            ]),
-                          ),
-                        );
-                      },
-                    ),
-            ),
+            if (DeviceProfile.isTv) ...[
+              // TV: tanpa ListView bersarang. Navigasi D-pad Flutter tidak
+              // masuk ke scrollable lain selama halaman belum di ujung gulir,
+              // sehingga hasil pencarian terlewati. Tampilkan hasil teratas
+              // langsung di halaman.
+              if (filtered.isEmpty) kosong,
+              for (final kota in filtered.take(_maksKotaTv)) baris(kota),
+              if (filtered.length > _maksKotaTv)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                  child: Text(
+                    'Menampilkan $_maksKotaTv dari ${filtered.length} kota. '
+                    'Ketik nama kota di kolom cari untuk mempersempit.',
+                    style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 11,
+                        color: Color(0xFF888888)),
+                  ),
+                ),
+            ] else
+              SizedBox(
+                height: 180,
+                child: filtered.isEmpty
+                    ? kosong
+                    : ListView.builder(
+                        padding: EdgeInsets.zero,
+                        physics: const ClampingScrollPhysics(),
+                        itemCount: filtered.length,
+                        itemBuilder: (_, i) => baris(filtered[i]),
+                      ),
+              ),
           ],
         ),
       ),

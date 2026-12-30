@@ -25,6 +25,13 @@ void main() async {
   await dotenv.load(fileName: '.env');
 
   await DeviceProfile.init();
+  if (DeviceProfile.isTv) {
+    // Di Android TV Flutter tetap menganggap mode "sentuh" walau dipakai
+    // dengan D-pad, sehingga sorotan fokus disembunyikan dan pengguna
+    // remote tidak tahu posisi kursor. Selalu tampilkan sorotan.
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+  }
   await SystemChrome.setPreferredOrientations(
       DeviceProfile.defaultOrientations);
 
@@ -120,10 +127,28 @@ class ElZamanApp extends StatelessWidget {
 
           // DEFAULT LTR UNTUK SEMUA PAGE
           builder: (context, child) {
-            return Directionality(
+            Widget hasil = Directionality(
               textDirection: TextDirection.ltr,
               child: child!,
             );
+            if (DeviceProfile.isTv) {
+              // Remote TV: atas/bawah SELALU memindahkan fokus, termasuk dari
+              // dalam kolom teks (bawaannya dipakai menggerakkan kursor teks,
+              // sehingga pengguna remote terjebak di kolom cari). Berada di
+              // bawah DefaultTextEditingShortcuts, jadi pemetaan ini menang.
+              hasil = Shortcuts(
+                shortcuts: const {
+                  SingleActivator(LogicalKeyboardKey.arrowUp):
+                      DirectionalFocusIntent(TraversalDirection.up,
+                          ignoreTextFields: false),
+                  SingleActivator(LogicalKeyboardKey.arrowDown):
+                      DirectionalFocusIntent(TraversalDirection.down,
+                          ignoreTextFields: false),
+                },
+                child: hasil,
+              );
+            }
+            return hasil;
           },
 
           home: const SplashPage(),
