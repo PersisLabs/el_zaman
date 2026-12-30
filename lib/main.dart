@@ -1,20 +1,32 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:el_zaman/l10n/app_localizations.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:workmanager/workmanager.dart';
 
 import 'theme/app_theme.dart';
 import 'providers/location_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/navigation_provider.dart';
 import 'services/notification_service.dart';
-import 'services/widget_background_task.dart';
 import 'pages/splash_page.dart';
 import 'pages/display/services/remote_config_server.dart';
 import 'utils/device_profile.dart';
+
+Future<void> _hapusLogWidgetLama() async {
+  try {
+    final dir = await getApplicationDocumentsDirectory();
+    final log = File('${dir.path}/widget_background.log');
+    if (await log.exists()) await log.delete();
+  } catch (_) {
+    // Tidak penting bila gagal.
+  }
+}
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -58,23 +70,9 @@ void main() async {
     }
   };
 
-  try {
-    await Workmanager().initialize(
-      callbackDispatcher,
-    );
-
-    await Workmanager().registerPeriodicTask(
-      'widget_update_1',
-      widgetUpdateTask,
-      frequency: const Duration(minutes: 15),
-      constraints: Constraints(
-        networkType: NetworkType.notRequired,
-      ),
-    );
-  } catch (e, stack) {
-    debugPrint('[Main] Workmanager init failed: $e');
-    debugPrint('[Main] Stack trace: $stack');
-  }
+  // Fitur widget layar beranda sudah dihapus (#73): bersihkan log tugas
+  // latarnya yang dulu terus membesar di perangkat lama.
+  unawaited(_hapusLogWidgetLama());
 
   // Lokasi dibuat di sini (bukan lazy di provider) supaya panel
   // "Atur dari HP" bisa membaca & mengubahnya sejak awal.
